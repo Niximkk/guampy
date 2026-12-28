@@ -79,7 +79,3 @@ Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole
 ## Compatibility names
 
 `guamp` remains the Moto G9 Play codename. `guamp-netd`, `runc-guamp`, and Docker labels under `net.guamp.*` are retained for compatibility. The public project name is Guampy; those internal names are not aliases for a universal Android API.
-
-## Contributing and security
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Do not open public issues containing device identifiers, logs with personal data, credentials, or security-sensitive details.
