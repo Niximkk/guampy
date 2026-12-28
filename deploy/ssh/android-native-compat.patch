@@ -1,0 +1,99 @@
+--- a/src/common-session.c
++++ b/src/common-session.c
+@@ -23,6 +23,7 @@
+  * SOFTWARE. */
+ 
+ #include "includes.h"
++#include "android-passwd.h"
+ #include "session.h"
+ #include "dbutil.h"
+ #include "packet.h"
+@@ -660,7 +661,7 @@
+ 	if (ses.authstate.pw_passwd)
+ 		m_free(ses.authstate.pw_passwd);
+ 
+-	pw = getpwnam(username);
++	pw = guamp_getpwnam(username);
+ 	if (!pw) {
+ 		return;
+ 	}
+--- a/src/svr-chansession.c
++++ b/src/svr-chansession.c
+@@ -23,6 +23,7 @@
+  * SOFTWARE. */
+ 
+ #include "includes.h"
++#include "android-passwd.h"
+ #include "packet.h"
+ #include "buffer.h"
+ #include "session.h"
+@@ -624,7 +625,7 @@
+ 		dropbear_exit("Out of memory"); /* TODO disconnect */
+ 	}
+ 
+-	pw = getpwnam(ses.authstate.pw_name);
++	pw = guamp_getpwnam(ses.authstate.pw_name);
+ 	if (!pw)
+ 		dropbear_exit("getpwnam failed after succeeding previously");
+ 	pty_setowner(pw, chansess->tty);
+--- a/src/svr-authpubkey.c
++++ b/src/svr-authpubkey.c
+@@ -545,6 +545,20 @@
+ 	/* Walk back up path checking permissions, stopping at either homedir,
+ 	 * or root if the path is outside of the homedir. */
+ 	while (1) {
++#if defined(__ANDROID__)
++		/* Android's /data is system:system mode 0771. Stop there only after
++		 * validating the exact mountpoint and root-owned protected descendants. */
++		if (strcmp(path, "/data") == 0) {
++			struct stat st;
++			if (stat(path, &st) == 0 && st.st_uid == 1000 && st.st_gid == 1000 &&
++					(st.st_mode & 0777) == 0771) {
++				ret = DROPBEAR_SUCCESS;
++			} else {
++				TRACE(("Android /data is group/world writable"))
++			}
++			break;
++		}
++#endif
+ 		if (strlen(path) == 0) {
+ 			/* top */
+ 			ret = DROPBEAR_SUCCESS;
+--- a/src/scp.c
++++ b/src/scp.c
+@@ -1129,7 +1129,12 @@
+ 	setimes = targisdir = 0;
+ 	mask = umask(0);
+ 	if (!pflag) {
++#if defined(__ANDROID__)
++		/* bionic rejects special bits in umask; retain a restrictive mode. */
++		mask = (mask & 0777) | 0077;
++#else
+ 		mask |= 07000;
++#endif
+ 		(void) umask(mask);
+ 	}
+ 	if (argc != 1) {
+--- /dev/null
++++ b/src/android-passwd.h
+@@ -0,0 +1,20 @@
++/* Small Android compatibility shim for stock Android's empty passwd file.
++ * Dropbear still runs as the Magisk/root UID; this only supplies its account
++ * metadata for the root SSH session and PTY. */
++static inline struct passwd *guamp_getpwnam(const char *username) {
++	struct passwd *pw = getpwnam(username);
++#if defined(__ANDROID__)
++	static struct passwd android_root = {
++		.pw_name = "root",
++		.pw_passwd = "!!",
++		.pw_uid = 0,
++		.pw_gid = 0,
++		.pw_gecos = "root",
++		.pw_dir = "/data/adb/homeserver/ssh/home",
++		.pw_shell = "/bin/sh",
++	};
++	if (!pw && geteuid() == 0 && strcmp(username, "root") == 0)
++		return &android_root;
++#endif
++	return pw;
++}

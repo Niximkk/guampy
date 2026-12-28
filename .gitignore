@@ -1,0 +1,47 @@
+# Build products
+/build/
+**/bin/
+**/build/
+*.o
+*.a
+*.so
+*.ko
+*.mod
+*.mod.c
+*.cmd
+Module.symvers
+modules.order
+
+# Local runtime state and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+id_*
+ssh_host_*
+password.pbkdf2
+*.db
+*.sqlite*
+*.log
+*.pid
+*.sock
+
+# Archives, images, dumps, caches, editor/OS debris
+*.img
+*.img.gz
+*.tar
+*.tar.gz
+*.tar.bz2
+*.zip
+*.apk
+*.core
+*.dump
+*.bak
+*.pre-*
+*.Zone.Identifier
+.DS_Store
+
+# Go local cache/vendor outputs
+vendor/

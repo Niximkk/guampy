@@ -1,0 +1,25 @@
+# Limitations and troubleshooting
+
+## Known limitations
+
+- Only the Motorola Moto G9 Play (`guamp`), Android 11, ARM64 has been validated.
+- Other Android devices are not universally supported and can require different kernel, vendor module, SELinux, cgroup, and boot adaptations.
+- Root and a compatible kernel are prerequisites.
+- Cold boot was validated on the original device, with SSH and Portainer reachable before the first screen unlock. This is not a claim about every boot path or device.
+- A real transition between networks and prolonged stability have not been established as completed validations.
+- SFTP is not included in the installed Dropbear build; SCP is the documented transfer method.
+- No mDNS responder or `guamp.local` configuration is included. Android's existing mDNS service may already own UDP 5353.
+- Power-on from charger mode or after power loss was not validated.
+- Portainer HTTP is unencrypted.
+
+## Troubleshooting
+
+- **Docker fails to start:** confirm containerd and dockerd share the same mount and network namespaces; inspect their logs and socket paths.
+- **Container create fails on cgroups:** compare Android's mounted cgroup hierarchy and controller paths with the Moby/containerd patches and the device kernel config.
+- **OverlayFS errors:** check filesystem support, backing/upper directory placement, mount options, and persistent storage permissions. Do not delete Docker state to clear an error.
+- **Container cannot create IPv4/IPv6 sockets:** on kernels with `CONFIG_ANDROID_PARANOID_NETWORK`, a non-root service may need supplementary GID 3003 (`AID_INET`). Grant it only to the affected service and ensure image startup does not later discard supplementary groups.
+- **Published port is missing:** run `guamp-netd doctor` and `preflight`, inspect interface names and current addresses, and check whether another Android daemon owns the port.
+- **Service returns after a crash:** inspect Magisk supervisor logs and confirm the supervisor is targeting the expected runtime instance and data root.
+- **SELinux denial:** inspect device audit logs and policies. Do not disable SELinux as a troubleshooting shortcut.
+
+Collect sanitized diagnostics only. Remove serials, IPs that identify a private network, user names, keys, tokens, and container data before sharing logs.

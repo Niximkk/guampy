@@ -1,0 +1,194 @@
+diff --git a/defaults/defaults_unix.go b/defaults/defaults_unix.go
+index c79f9ba..b727933 100644
+--- a/defaults/defaults_unix.go
++++ b/defaults/defaults_unix.go
+@@ -21,19 +21,19 @@ package defaults
+ const (
+ 	// DefaultRootDir is the default location used by containerd to store
+ 	// persistent data
+-	DefaultRootDir = "/var/lib/containerd"
++	DefaultRootDir = "/data/adb/homeserver/docker/containerd"
+ 	// DefaultStateDir is the default location used by containerd to store
+ 	// transient data
+-	DefaultStateDir = "/run/containerd"
++	DefaultStateDir = "/data/adb/homeserver/run/ctd"
+ 	// DefaultAddress is the default unix socket address
+-	DefaultAddress = "/run/containerd/containerd.sock"
++	DefaultAddress = "/data/adb/homeserver/run/ctd/containerd.sock"
+ 	// DefaultDebugAddress is the default unix socket address for pprof data
+-	DefaultDebugAddress = "/run/containerd/debug.sock"
++	DefaultDebugAddress = "/data/adb/homeserver/run/ctd/debug.sock"
+ 	// DefaultFIFODir is the default location used by client-side cio library
+ 	// to store FIFOs.
+-	DefaultFIFODir = "/run/containerd/fifo"
++	DefaultFIFODir = "/data/adb/homeserver/run/ctd/fifo"
+ 	// DefaultRuntime is the default linux runtime
+ 	DefaultRuntime = "io.containerd.runc.v2"
+ 	// DefaultConfigDir is the default location for config files.
+-	DefaultConfigDir = "/etc/containerd"
++	DefaultConfigDir = "/data/adb/homeserver/config"
+ )
+diff --git a/pkg/process/utils.go b/pkg/process/utils.go
+index b074958..8082bbb 100644
+--- a/pkg/process/utils.go
++++ b/pkg/process/utils.go
+@@ -37,7 +37,7 @@ import (
+ 
+ const (
+ 	// RuncRoot is the path to the root runc state directory
+-	RuncRoot = "/run/containerd/runc"
++	RuncRoot = "/data/adb/homeserver/run/ctd/runc"
+ 	// InitPidFile name of the file that contains the init pid
+ 	InitPidFile = "init.pid"
+ )
+diff --git a/runtime/v1/linux/bundle.go b/runtime/v1/linux/bundle.go
+index 5f492ac..9ffcae1 100644
+--- a/runtime/v1/linux/bundle.go
++++ b/runtime/v1/linux/bundle.go
+@@ -190,7 +190,7 @@ func (b *bundle) legacyShimAddress(namespace string) string {
+ 	return filepath.Join(string(filepath.Separator), "containerd-shim", namespace, b.id, "shim.sock")
+ }
+ 
+-const socketRoot = "/run/containerd"
++const socketRoot = "/data/adb/homeserver/run/ctd"
+ 
+ func (b *bundle) shimAddress(namespace, socketPath string) string {
+ 	d := sha256.Sum256([]byte(filepath.Join(socketPath, namespace, b.id)))
+diff --git a/vendor/github.com/containerd/cgroups/v3/cgroup1/paths.go b/vendor/github.com/containerd/cgroups/v3/cgroup1/paths.go
+index 54de9a1..9a69792 100644
+--- a/vendor/github.com/containerd/cgroups/v3/cgroup1/paths.go
++++ b/vendor/github.com/containerd/cgroups/v3/cgroup1/paths.go
+@@ -19,6 +19,7 @@ package cgroup1
+ import (
+ 	"errors"
+ 	"fmt"
++	"os"
+ 	"path/filepath"
+ )
+ 
+@@ -49,11 +50,27 @@ func NestedPath(suffix string) Path {
+ // This is commonly used for the Load function to restore an existing container
+ func PidPath(pid int) Path {
+ 	p := fmt.Sprintf("/proc/%d/cgroup", pid)
+-	paths, err := ParseCgroupFile(p)
++	paths, unified, err := ParseCgroupFileUnified(p)
+ 	if err != nil {
+ 		return errorPath(fmt.Errorf("parse cgroup file %s: %w", p, err))
+ 	}
+-	return existingPath(paths, "")
++	legacy := existingPath(paths, "")
++
++	return func(name Name) (string, error) {
++		if name == Pids && unified != "" {
++			if _, ok := paths[string(Pids)]; !ok {
++				if _, err := os.Stat(filepath.Join(
++					"/sys/fs/cgroup/unified",
++					unified,
++					"pids.current",
++				)); err == nil {
++					return unified, nil
++				}
++			}
++		}
++
++		return legacy(name)
++	}
+ }
+ 
+ // ErrControllerNotActive is returned when a controller is not supported or enabled
+diff --git a/vendor/github.com/containerd/cgroups/v3/cgroup1/v1.go b/vendor/github.com/containerd/cgroups/v3/cgroup1/v1.go
+index ce025bb..3a4c4e7 100644
+--- a/vendor/github.com/containerd/cgroups/v3/cgroup1/v1.go
++++ b/vendor/github.com/containerd/cgroups/v3/cgroup1/v1.go
+@@ -22,6 +22,8 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"strings"
++
++	"golang.org/x/sys/unix"
+ )
+ 
+ // Default returns all the groups in the default cgroups mountpoint in a single hierarchy
+@@ -41,12 +43,37 @@ func Default() ([]Subsystem, error) {
+ 			enabled = append(enabled, s)
+ 		}
+ 	}
++	// GUAMP: expose the hybrid v2 PIDs controller for metrics.
++	if root == "/sys/fs/cgroup" {
++		unified := filepath.Join(root, "unified")
++		var st unix.Statfs_t
++
++		if _, err := os.Stat(filepath.Join(root, "pids")); os.IsNotExist(err) {
++			if err := unix.Statfs(unified, &st); err == nil &&
++				st.Type == unix.CGROUP2_SUPER_MAGIC {
++				enabled = append(enabled, &guampHybridPids{root: unified})
++			}
++		}
++	}
++
+ 	return enabled, nil
+ }
+ 
+ // v1MountPoint returns the mount point where the cgroup
+ // mountpoints are mounted in a single hierarchy
+ func v1MountPoint() (string, error) {
++	// GUAMP: prefer the canonical hierarchy over Android's
++	// original controller mounts under /dev.
++	const canonical = "/sys/fs/cgroup"
++
++	for _, controller := range []string{"memory", "cpu", "cpuacct"} {
++		var st unix.Statfs_t
++		if err := unix.Statfs(filepath.Join(canonical, controller), &st); err == nil &&
++			st.Type == unix.CGROUP_SUPER_MAGIC {
++			return canonical, nil
++		}
++	}
++
+ 	f, err := os.Open("/proc/self/mountinfo")
+ 	if err != nil {
+ 		return "", err
+diff --git a/vendor/github.com/containerd/cgroups/v3/cgroup1/guamp_hybrid.go b/vendor/github.com/containerd/cgroups/v3/cgroup1/guamp_hybrid.go
+new file mode 100644
+index 0000000..8e7ac51
+--- /dev/null
++++ b/vendor/github.com/containerd/cgroups/v3/cgroup1/guamp_hybrid.go
+@@ -0,0 +1,39 @@
++package cgroup1
++
++import (
++	"path/filepath"
++
++	v1 "github.com/containerd/cgroups/v3/cgroup1/stats"
++)
++
++// guampHybridPids adapts v2 PIDs metrics to the v1 metrics API.
++type guampHybridPids struct {
++	root string
++}
++
++func (p *guampHybridPids) Name() Name {
++	return Pids
++}
++
++func (p *guampHybridPids) Path(path string) string {
++	return filepath.Join(p.root, path)
++}
++
++func (p *guampHybridPids) Stat(path string, stats *v1.Metrics) error {
++	current, err := readUint(filepath.Join(p.Path(path), "pids.current"))
++	if err != nil {
++		return err
++	}
++
++	limit, err := readUint(filepath.Join(p.Path(path), "pids.max"))
++	if err != nil {
++		return err
++	}
++
++	stats.Pids = &v1.PidsStat{
++		Current: current,
++		Limit:   limit,
++	}
++
++	return nil
++}

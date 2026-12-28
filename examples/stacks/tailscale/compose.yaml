@@ -1,0 +1,22 @@
+services:
+  tailscale:
+    image: ${TAILSCALE_IMAGE:?Set TAILSCALE_IMAGE to a verified version and digest}
+    container_name: tailscale
+    hostname: ${TAILSCALE_HOSTNAME:-guampy-node}
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Provide a short-lived, least-privilege auth key privately}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    labels:
+      net.guamp.publish.udp.interface: "wlan0:41641:41641"
+
+volumes:
+  tailscale-state:

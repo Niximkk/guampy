@@ -1,0 +1,2 @@
+# Patch files preserve upstream context exactly and are validated with git apply --check.
+*.patch -whitespace

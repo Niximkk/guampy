@@ -1,0 +1,322 @@
+diff --git a/libcontainer/cgroups/fs/cpuset.go b/libcontainer/cgroups/fs/cpuset.go
+index fe01ba9..8bb9035 100644
+--- a/libcontainer/cgroups/fs/cpuset.go
++++ b/libcontainer/cgroups/fs/cpuset.go
+@@ -14,6 +14,24 @@ import (
+ 	"github.com/opencontainers/runc/libcontainer/configs"
+ )
+ 
++// guampCpusetFile supports Android cpuset hierarchies
++// mounted with the noprefix option.
++func guampCpusetFile(dir, name string) string {
++	if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
++		return name
++	}
++
++	alternate := strings.TrimPrefix(name, "cpuset.")
++
++	if alternate != name {
++		if _, err := os.Stat(filepath.Join(dir, alternate)); err == nil {
++			return alternate
++		}
++	}
++
++	return name
++}
++
+ type CpusetGroup struct{}
+ 
+ func (s *CpusetGroup) Name() string {
+@@ -26,12 +44,12 @@ func (s *CpusetGroup) Apply(path string, r *configs.Resources, pid int) error {
+ 
+ func (s *CpusetGroup) Set(path string, r *configs.Resources) error {
+ 	if r.CpusetCpus != "" {
+-		if err := cgroups.WriteFile(path, "cpuset.cpus", r.CpusetCpus); err != nil {
++		if err := cgroups.WriteFile(path, guampCpusetFile(path, "cpuset.cpus"), r.CpusetCpus); err != nil {
+ 			return err
+ 		}
+ 	}
+ 	if r.CpusetMems != "" {
+-		if err := cgroups.WriteFile(path, "cpuset.mems", r.CpusetMems); err != nil {
++		if err := cgroups.WriteFile(path, guampCpusetFile(path, "cpuset.mems"), r.CpusetMems); err != nil {
+ 			return err
+ 		}
+ 	}
+@@ -83,57 +101,57 @@ func getCpusetStat(path string, file string) ([]uint16, error) {
+ func (s *CpusetGroup) GetStats(path string, stats *cgroups.Stats) error {
+ 	var err error
+ 
+-	stats.CPUSetStats.CPUs, err = getCpusetStat(path, "cpuset.cpus")
++	stats.CPUSetStats.CPUs, err = getCpusetStat(path, guampCpusetFile(path, "cpuset.cpus"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.CPUExclusive, err = fscommon.GetCgroupParamUint(path, "cpuset.cpu_exclusive")
++	stats.CPUSetStats.CPUExclusive, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.cpu_exclusive"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.Mems, err = getCpusetStat(path, "cpuset.mems")
++	stats.CPUSetStats.Mems, err = getCpusetStat(path, guampCpusetFile(path, "cpuset.mems"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemHardwall, err = fscommon.GetCgroupParamUint(path, "cpuset.mem_hardwall")
++	stats.CPUSetStats.MemHardwall, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.mem_hardwall"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemExclusive, err = fscommon.GetCgroupParamUint(path, "cpuset.mem_exclusive")
++	stats.CPUSetStats.MemExclusive, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.mem_exclusive"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemoryMigrate, err = fscommon.GetCgroupParamUint(path, "cpuset.memory_migrate")
++	stats.CPUSetStats.MemoryMigrate, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.memory_migrate"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemorySpreadPage, err = fscommon.GetCgroupParamUint(path, "cpuset.memory_spread_page")
++	stats.CPUSetStats.MemorySpreadPage, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.memory_spread_page"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemorySpreadSlab, err = fscommon.GetCgroupParamUint(path, "cpuset.memory_spread_slab")
++	stats.CPUSetStats.MemorySpreadSlab, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.memory_spread_slab"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.MemoryPressure, err = fscommon.GetCgroupParamUint(path, "cpuset.memory_pressure")
++	stats.CPUSetStats.MemoryPressure, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.memory_pressure"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.SchedLoadBalance, err = fscommon.GetCgroupParamUint(path, "cpuset.sched_load_balance")
++	stats.CPUSetStats.SchedLoadBalance, err = fscommon.GetCgroupParamUint(path, guampCpusetFile(path, "cpuset.sched_load_balance"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+ 
+-	stats.CPUSetStats.SchedRelaxDomainLevel, err = fscommon.GetCgroupParamInt(path, "cpuset.sched_relax_domain_level")
++	stats.CPUSetStats.SchedRelaxDomainLevel, err = fscommon.GetCgroupParamInt(path, guampCpusetFile(path, "cpuset.sched_relax_domain_level"))
+ 	if err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return err
+ 	}
+@@ -172,10 +190,10 @@ func (s *CpusetGroup) ApplyDir(dir string, r *configs.Resources, pid int) error
+ }
+ 
+ func getCpusetSubsystemSettings(parent string) (cpus, mems string, err error) {
+-	if cpus, err = cgroups.ReadFile(parent, "cpuset.cpus"); err != nil {
++	if cpus, err = cgroups.ReadFile(parent, guampCpusetFile(parent, "cpuset.cpus")); err != nil {
+ 		return
+ 	}
+-	if mems, err = cgroups.ReadFile(parent, "cpuset.mems"); err != nil {
++	if mems, err = cgroups.ReadFile(parent, guampCpusetFile(parent, "cpuset.mems")); err != nil {
+ 		return
+ 	}
+ 	return cpus, mems, nil
+@@ -221,12 +239,12 @@ func cpusetCopyIfNeeded(current, parent string) error {
+ 	}
+ 
+ 	if isEmptyCpuset(currentCpus) {
+-		if err := cgroups.WriteFile(current, "cpuset.cpus", parentCpus); err != nil {
++		if err := cgroups.WriteFile(current, guampCpusetFile(current, "cpuset.cpus"), parentCpus); err != nil {
+ 			return err
+ 		}
+ 	}
+ 	if isEmptyCpuset(currentMems) {
+-		if err := cgroups.WriteFile(current, "cpuset.mems", parentMems); err != nil {
++		if err := cgroups.WriteFile(current, guampCpusetFile(current, "cpuset.mems"), parentMems); err != nil {
+ 			return err
+ 		}
+ 	}
+diff --git a/libcontainer/cgroups/fs/paths.go b/libcontainer/cgroups/fs/paths.go
+index 5f119ba..d8cec7b 100644
+--- a/libcontainer/cgroups/fs/paths.go
++++ b/libcontainer/cgroups/fs/paths.go
+@@ -4,6 +4,7 @@ import (
+ 	"errors"
+ 	"os"
+ 	"path/filepath"
++	"strings"
+ 	"sync"
+ 
+ 	"golang.org/x/sys/unix"
+@@ -48,6 +49,29 @@ func initPaths(cg *configs.Cgroup) (map[string]string, error) {
+ 		paths[name] = path
+ 	}
+ 
++	// GUAMP: Android can expose the pids controller exclusively
++	// through the unified hierarchy while other controllers use v1.
++	if cgroups.IsCgroup2HybridMode() {
++		if _, exists := paths["pids"]; !exists {
++			if unified := paths[""]; unified != "" {
++				root := filepath.Join(defaultCgroupRoot, "unified")
++				if _, err := os.Stat(filepath.Join(root, "cgroup.controllers")); err == nil {
++					controllers, err := os.ReadFile(filepath.Join(root, "cgroup.subtree_control"))
++					if err != nil {
++						return nil, err
++					}
++
++					for _, controller := range strings.Fields(string(controllers)) {
++						if controller == "pids" {
++							paths["pids"] = unified
++							break
++						}
++					}
++				}
++			}
++		}
++	}
++
+ 	return paths, nil
+ }
+ 
+@@ -84,20 +108,21 @@ func tryDefaultCgroupRoot() string {
+ 		return ""
+ 	}
+ 	defer dir.Close()
+-	names, err := dir.Readdirnames(1)
++	names, err := dir.Readdirnames(-1)
+ 	if err != nil {
+ 		return ""
+ 	}
+-	if len(names) < 1 {
+-		return ""
+-	}
+-	// ... which is a cgroup mount point.
+-	err = unix.Statfs(filepath.Join(defaultCgroupRoot, names[0]), &fst)
+-	if err != nil || fst.Type != unix.CGROUP_SUPER_MAGIC {
+-		return ""
++
++	// GUAMP: hybrid layouts can contain both v1 and v2 mounts.
++	// Do not depend on directory iteration order.
++	for _, name := range names {
++		err = unix.Statfs(filepath.Join(defaultCgroupRoot, name), &fst)
++		if err == nil && fst.Type == unix.CGROUP_SUPER_MAGIC {
++			return defaultCgroupRoot
++		}
+ 	}
+ 
+-	return defaultCgroupRoot
++	return ""
+ }
+ 
+ // rootPath finds and returns path to the root of the cgroup hierarchies.
+diff --git a/libcontainer/dmz/cloned_binary_linux.go b/libcontainer/dmz/cloned_binary_linux.go
+index 1c034e4..919a4c5 100644
+--- a/libcontainer/dmz/cloned_binary_linux.go
++++ b/libcontainer/dmz/cloned_binary_linux.go
+@@ -119,10 +119,7 @@ func mktemp(dir string) (*os.File, SealFunc, error) {
+ 
+ func getSealableFile(comment, tmpDir string) (file *os.File, sealFn SealFunc, err error) {
+ 	// First, try an executable memfd (supported since Linux 3.17).
+-	file, sealFn, err = Memfd(comment)
+-	if err == nil {
+-		return
+-	}
++	err = errors.New("GUAMP: using disk-backed DMZ for kernel compatibility")
+ 	logrus.Debugf("memfd cloned binary failed, falling back to O_TMPFILE: %v", err)
+ 
+ 	// The tmpDir here (c.root) might be mounted noexec, so we need a couple of
+diff --git a/libcontainer/rootfs_linux.go b/libcontainer/rootfs_linux.go
+index f7cd95d..fa108ff 100644
+--- a/libcontainer/rootfs_linux.go
++++ b/libcontainer/rootfs_linux.go
+@@ -286,6 +286,31 @@ func mountCgroupV1(m *configs.Mount, c *mountConfig) error {
+ 	if err != nil {
+ 		return err
+ 	}
++
++	// GUAMP: detect Android's hybrid cgroup layout before
++	// constructing the container's cgroup filesystem.
++	var unifiedStat unix.Statfs_t
++	var schedtuneStat unix.Statfs_t
++
++	guampHybrid := cgroups.IsCgroup2HybridMode() &&
++		unix.Statfs("/sys/fs/cgroup/unified", &unifiedStat) == nil &&
++		unifiedStat.Type == unix.CGROUP2_SUPER_MAGIC &&
++		unix.Statfs("/dev/stune", &schedtuneStat) == nil &&
++		schedtuneStat.Type == unix.CGROUP_SUPER_MAGIC
++
++	if guampHybrid {
++		filtered := binds[:0]
++		for _, b := range binds {
++			// Android schedtune is not managed by runc.
++			// Do not expose the host scheduler hierarchy.
++			if filepath.Base(b.Destination) == "schedtune" {
++				continue
++			}
++			filtered = append(filtered, b)
++		}
++		binds = filtered
++	}
++
+ 	var merged []string
+ 	for _, b := range binds {
+ 		ss := filepath.Base(b.Destination)
+@@ -325,6 +350,15 @@ func mountCgroupV1(m *configs.Mount, c *mountConfig) error {
+ 					source = "cgroup"
+ 					data   = subsystemName
+ 				)
++				// GUAMP: Android may use a noprefix cpuset hierarchy.
++				if data == "cpuset" {
++					if _, err := os.Stat("/sys/fs/cgroup/cpuset/cpus"); err == nil {
++						if _, err := os.Stat("/sys/fs/cgroup/cpuset/cpuset.cpus"); os.IsNotExist(err) {
++							data += ",noprefix"
++						}
++					}
++				}
++
+ 				if data == "systemd" {
+ 					data = cgroups.CgroupNamePrefix + data
+ 					source = "systemd"
+@@ -349,6 +383,30 @@ func mountCgroupV1(m *configs.Mount, c *mountConfig) error {
+ 			}
+ 		}
+ 	}
++
++	// GUAMP: expose the unified hierarchy from inside the
++	// container's private cgroup namespace.
++	if guampHybrid && c.cgroupns {
++		destination := filepath.Join(m.Destination, "unified")
++		subsystemPath := filepath.Join(c.root, destination)
++
++		if err := utils.MkdirAllInRoot(c.root, subsystemPath, 0o755); err != nil {
++			return err
++		}
++
++		if err := utils.WithProcfd(c.root, destination, func(dstFd string) error {
++			flags := defaultMountFlags | unix.MS_RDONLY
++
++			// Never fall back to binding the global hierarchy.
++			return mountViaFds(
++				"cgroup2", nil, destination, dstFd,
++				"cgroup2", uintptr(flags), "",
++			)
++		}); err != nil {
++			return fmt.Errorf("GUAMP: mounting private unified cgroup: %w", err)
++		}
++	}
++
+ 	return nil
+ }
+ 
+@@ -751,7 +809,7 @@ func getCgroupMounts(m *configs.Mount) ([]*configs.Mount, error) {
+ 		binds = append(binds, &configs.Mount{
+ 			Device:           "bind",
+ 			Source:           filepath.Join(mm.Mountpoint, relDir),
+-			Destination:      filepath.Join(m.Destination, filepath.Base(mm.Mountpoint)),
++			Destination:      filepath.Join(m.Destination, strings.Join(mm.Subsystems, ",")),
+ 			Flags:            unix.MS_BIND | unix.MS_REC | m.Flags,
+ 			PropagationFlags: m.PropagationFlags,
+ 		})

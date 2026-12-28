@@ -1,0 +1,185 @@
+diff --git a/daemon/container_operations_unix.go b/daemon/container_operations_unix.go
+index f572e0d..4d020dd 100644
+--- a/daemon/container_operations_unix.go
++++ b/daemon/container_operations_unix.go
+@@ -434,7 +434,7 @@ func buildSandboxPlatformOptions(ctr *container.Container, cfg *config.Config, s
+ 			*sboxOptions,
+ 			libnetwork.OptionOriginHostsPath("/etc/hosts"),
+ 		)
+-		originResolvConfPath = "/etc/resolv.conf"
++		originResolvConfPath = "/data/adb/homeserver/config/resolv.conf"
+ 	case ctr.HostConfig.NetworkMode.IsUserDefined():
+ 		// The container uses a user-defined network. We use the embedded DNS
+ 		// server for container name resolution and to act as a DNS forwarder
+@@ -447,7 +447,7 @@ func buildSandboxPlatformOptions(ctr *container.Container, cfg *config.Config, s
+ 		// If systemd-resolvd is used, the "upstream" DNS servers can be found in
+ 		// /run/systemd/resolve/resolv.conf. We do not query those DNS servers
+ 		// directly, as they can be dynamically reconfigured.
+-		originResolvConfPath = "/etc/resolv.conf"
++		originResolvConfPath = "/data/adb/homeserver/config/resolv.conf"
+ 	default:
+ 		// For other situations, such as the default bridge network, container
+ 		// discovery / name resolution is handled through /etc/hosts, and no
+diff --git a/daemon/daemon_linux.go b/daemon/daemon_linux.go
+index fa1b90f..152f375 100644
+--- a/daemon/daemon_linux.go
++++ b/daemon/daemon_linux.go
+@@ -27,7 +27,7 @@ import (
+ // plugin socket files are created here and they cannot exceed max
+ // path length of 108 bytes.
+ func getPluginExecRoot(_ *config.Config) string {
+-	return "/run/docker/plugins"
++	return "/data/adb/homeserver/run/plugins"
+ }
+ 
+ func (daemon *Daemon) cleanupMountsByID(id string) error {
+diff --git a/libnetwork/internal/resolvconf/resolvconf_path.go b/libnetwork/internal/resolvconf/resolvconf_path.go
+index 65d0fe1..f797044 100644
+--- a/libnetwork/internal/resolvconf/resolvconf_path.go
++++ b/libnetwork/internal/resolvconf/resolvconf_path.go
+@@ -10,7 +10,7 @@ import (
+ 
+ const (
+ 	// defaultPath is the default path to the resolv.conf that contains information to resolve DNS. See Path().
+-	defaultPath = "/etc/resolv.conf"
++	defaultPath = "/data/adb/homeserver/config/resolv.conf"
+ 	// alternatePath is a path different from defaultPath, that may be used to resolve DNS. See Path().
+ 	alternatePath = "/run/systemd/resolve/resolv.conf"
+ )
+diff --git a/libnetwork/osl/namespace_linux.go b/libnetwork/osl/namespace_linux.go
+index efbed92..b3eb761 100644
+--- a/libnetwork/osl/namespace_linux.go
++++ b/libnetwork/osl/namespace_linux.go
+@@ -26,7 +26,7 @@ import (
+ 	"golang.org/x/sys/unix"
+ )
+ 
+-const defaultPrefix = "/var/run/docker"
++const defaultPrefix = "/data/adb/homeserver/run/engine"
+ 
+ func init() {
+ 	// Lock main() to the initial thread to exclude the goroutines spawned
+diff --git a/libnetwork/sandbox_externalkey_unix.go b/libnetwork/sandbox_externalkey_unix.go
+index 846512c..b3e6f71 100644
+--- a/libnetwork/sandbox_externalkey_unix.go
++++ b/libnetwork/sandbox_externalkey_unix.go
+@@ -25,7 +25,7 @@ import (
+ 
+ const (
+ 	execSubdir      = "libnetwork"
+-	defaultExecRoot = "/run/docker"
++	defaultExecRoot = "/data/adb/homeserver/run/engine"
+ 	success         = "success"
+ )
+ 
+@@ -44,7 +44,7 @@ type setKeyData struct {
+ // It expects 3 args { [0] = "libnetwork-setkey", [1] = <container-id>, [2] = <short-controller-id> }
+ // It also expects specs.State as a json string in <stdin>
+ // Refer to https://github.com/opencontainers/runc/pull/160/ for more information
+-// The docker exec-root can be specified as "-exec-root" flag. The default value is "/run/docker".
++// The docker exec-root can be specified as "-exec-root" flag. The default value is "/data/adb/homeserver/run/engine".
+ func processSetKeyReexec() {
+ 	tc := propagation.TraceContext{}
+ 	otel.SetTextMapPropagator(tc)
+diff --git a/pkg/plugins/discovery.go b/pkg/plugins/discovery.go
+index baa39cc..e5f3248 100644
+--- a/pkg/plugins/discovery.go
++++ b/pkg/plugins/discovery.go
+@@ -18,7 +18,7 @@ import (
+ // ErrNotFound plugin not found
+ var ErrNotFound = errors.New("plugin not found")
+ 
+-const defaultSocketsPath = "/run/docker/plugins"
++const defaultSocketsPath = "/data/adb/homeserver/run/plugins"
+ 
+ // LocalRegistry defines a registry that is local (using unix socket).
+ type LocalRegistry struct {
+diff --git a/pkg/sysinfo/sysinfo_linux.go b/pkg/sysinfo/sysinfo_linux.go
+index 59bf0d2..a1eb914 100644
+--- a/pkg/sysinfo/sysinfo_linux.go
++++ b/pkg/sysinfo/sysinfo_linux.go
+@@ -225,6 +225,15 @@ func applyBlkioCgroupInfo(info *SysInfo) {
+ }
+ 
+ // applyCPUSetCgroupInfo adds the cpuset cgroup controller information to the info.
++// guampReadCpuset supports Android noprefix cpuset mounts.
++func guampReadCpuset(mountPoint, name string) ([]byte, error) {
++	data, err := os.ReadFile(path.Join(mountPoint, "cpuset."+name))
++	if os.IsNotExist(err) {
++		return os.ReadFile(path.Join(mountPoint, name))
++	}
++	return data, err
++}
++
+ func applyCPUSetCgroupInfo(info *SysInfo) {
+ 	mountPoint, ok := info.cgMounts["cpuset"]
+ 	if !ok {
+@@ -235,13 +244,13 @@ func applyCPUSetCgroupInfo(info *SysInfo) {
+ 
+ 	var err error
+ 
+-	cpus, err := os.ReadFile(path.Join(mountPoint, "cpuset.cpus"))
++	cpus, err := guampReadCpuset(mountPoint, "cpus")
+ 	if err != nil {
+ 		return
+ 	}
+ 	info.Cpus = strings.TrimSpace(string(cpus))
+ 
+-	mems, err := os.ReadFile(path.Join(mountPoint, "cpuset.mems"))
++	mems, err := guampReadCpuset(mountPoint, "mems")
+ 	if err != nil {
+ 		return
+ 	}
+@@ -251,6 +260,26 @@ func applyCPUSetCgroupInfo(info *SysInfo) {
+ // applyPIDSCgroupInfo adds whether the pids cgroup controller is available to the info.
+ func applyPIDSCgroupInfo(info *SysInfo) {
+ 	_, ok := info.cgMounts["pids"]
++
++	// GUAMP: support pids delegated through the hybrid v2 hierarchy.
++	if !ok {
++		const unified = "/sys/fs/cgroup/unified"
++		root, rootErr := os.ReadFile(path.Join(unified, "cgroup.subtree_control"))
++		parent, parentErr := os.ReadFile(path.Join(unified, "docker", "cgroup.subtree_control"))
++
++		hasPids := func(data []byte) bool {
++			for _, controller := range strings.Fields(string(data)) {
++				if controller == "pids" {
++					return true
++				}
++			}
++			return false
++		}
++
++		ok = rootErr == nil && parentErr == nil &&
++			hasPids(root) && hasPids(parent)
++	}
++
+ 	if !ok {
+ 		info.Warnings = append(info.Warnings, "Unable to find pids cgroup in mounts")
+ 		return
+diff --git a/plugin/v2/plugin_linux.go b/plugin/v2/plugin_linux.go
+index 0553d7a..e0301e1 100644
+--- a/plugin/v2/plugin_linux.go
++++ b/plugin/v2/plugin_linux.go
+@@ -61,7 +61,7 @@ func (p *Plugin) InitSpec(execRoot string) (*specs.Spec, error) {
+ 			oci.RemoveNamespace(&s, specs.LinuxNamespaceType("network"))
+ 		}
+ 		etcHosts := "/etc/hosts"
+-		resolvConf := "/etc/resolv.conf"
++		resolvConf := "/data/adb/homeserver/config/resolv.conf"
+ 		mounts = append(mounts,
+ 			types.PluginMount{
+ 				Source:      &etcHosts,
+diff --git a/registry/config_unix.go b/registry/config_unix.go
+index 2142049..1fafd9d 100644
+--- a/registry/config_unix.go
++++ b/registry/config_unix.go
+@@ -5,7 +5,7 @@ package registry // import "github.com/docker/docker/registry"
+ // defaultCertsDir is the platform-specific default directory where certificates
+ // are stored. On Linux, it may be overridden through certsDir, for example, when
+ // running in rootless mode.
+-const defaultCertsDir = "/etc/docker/certs.d"
++const defaultCertsDir = "/data/adb/homeserver/config/certs.d"
+ 
+ // cleanPath is used to ensure that a directory name is valid on the target
+ // platform. It will be passed in something *similar* to a URL such as
