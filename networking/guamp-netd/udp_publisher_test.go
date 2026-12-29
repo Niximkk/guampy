@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -86,6 +87,193 @@ func TestUDPInterfacePublicationFollowsWifiAddressAndPreservesLoopback(t *testin
 	}
 	if len(p.listeners) != 2 {
 		t.Fatalf("Wi-Fi loss did not preserve only UDP loopback listeners: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestUDPOptionalTailscaleInterfacePublishesIPv4AndIPv6(t *testing.T) {
+	p, _ := newTestUDPPortPublisher(&fakeNamespaceUDPDialer{})
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			return nil, fmt.Errorf("unexpected interface %q", name)
+		}
+		return []netip.Addr{
+			netip.MustParseAddr("100.64.0.9"),
+			netip.MustParseAddr("fd7a:115c:a1e0::9"),
+		}, nil
+	}
+	p.ListenPacket = func(_ context.Context, address string) (net.PacketConn, error) {
+		return newRecordingPacketConn(address)
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", HostPort: 19004, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 53, Protocol: "udp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.listeners) != 2 {
+		t.Fatalf("expected Tailscale IPv4 and IPv6 UDP listeners, got %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestUDPOptionalTailscaleInterfaceCanBeAbsent(t *testing.T) {
+	p, _ := newTestUDPPortPublisher(&fakeNamespaceUDPDialer{})
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			return nil, fmt.Errorf("unexpected interface %q", name)
+		}
+		return nil, nil
+	}
+	p.ListenPacket = func(_ context.Context, address string) (net.PacketConn, error) {
+		return newRecordingPacketConn(address)
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", HostPort: 19005, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 53, Protocol: "udp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.listeners) != 0 {
+		t.Fatalf("absent Tailscale interface created listeners: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestUDPTailscalePublicationUsesProviderNamespace(t *testing.T) {
+	p, _ := newTestUDPPortPublisher(&fakeNamespaceUDPDialer{})
+	called := false
+	p.NamespaceAddresses = func(pid int, ns, name string) ([]netip.Addr, error) {
+		if pid != 123 || ns != "net:[456]" || name != "tailscale0" {
+			t.Fatalf("unexpected namespace address request: %d %s %s", pid, ns, name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.ListenInNamespace = func(_ context.Context, pid int, ns, address string) (net.PacketConn, error) {
+		called = true
+		if pid != 123 || ns != "net:[456]" || address != "100.64.0.9:19007" {
+			t.Fatalf("unexpected namespaced UDP bind: %d %s %s", pid, ns, address)
+		}
+		return newRecordingPacketConn(address)
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]", HostPort: 19007, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 53, Protocol: "udp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if !called || len(p.listeners) != 1 {
+		t.Fatalf("provider namespace UDP listener was not installed: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestNativeHostUDPServiceBindsInTailscaleNamespace(t *testing.T) {
+	dialer := &fakeLoopbackNamespaceDialer{}
+	p, port := newTestUDPPortPublisher(dialer)
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			t.Fatalf("unexpected interface lookup %q", name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.NamespaceAddresses = func(pid int, ns, name string) ([]netip.Addr, error) {
+		if pid != 123 || ns != "net:[456]" || name != "tailscale0" {
+			t.Fatalf("unexpected Tailscale namespace lookup: %d %s %s", pid, ns, name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	var bind string
+	p.ListenInNamespace = func(_ context.Context, pid int, ns, address string) (net.PacketConn, error) {
+		if pid != 123 || ns != "net:[456]" {
+			t.Fatalf("unexpected Tailscale namespace listener: %d %s", pid, ns)
+		}
+		bind = address
+		return newRecordingPacketConn(address)
+	}
+	target := PublishedTarget{
+		HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]",
+		HostPort: port, Protocol: "udp", TargetAddress: "127.0.0.1:5353",
+		TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if bind != net.JoinHostPort("100.64.0.9", fmt.Sprint(port)) || len(p.listeners) != 1 {
+		t.Fatalf("native UDP service did not bind inside Tailscale namespace: bind=%q listeners=%v", bind, p.listeners)
+	}
+}
+
+func TestNativeHostUDPSessionDialsLoopbackNamespace(t *testing.T) {
+	dialer := &fakeLoopbackNamespaceDialer{}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	owner := &managedUDPListener{sessions: make(map[string]*udpClientSession)}
+	target := PublishedTarget{
+		HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]",
+		HostPort: 15353, Protocol: "udp", TargetAddress: "127.0.0.1:5353",
+		TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}
+	session := &udpClientSession{
+		key: "peer", remote: &net.UDPAddr{IP: net.ParseIP("100.64.0.8"), Port: 40000},
+		owner: owner, dialer: dialer, target: target, idle: time.Second,
+		ctx: ctx, cancel: cancel, queue: make(chan []byte, 1), activity: make(chan struct{}, 1),
+	}
+	owner.sessions[session.key] = session
+	session.queue <- []byte("dns-query")
+	done := make(chan struct{})
+	go func() { session.run(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("native host UDP session did not stop")
+	}
+	if dialer.protocol != "udp" || dialer.pid != 42 || dialer.ns != "net:[1]" || dialer.target != "127.0.0.1:5353" {
+		t.Fatalf("native host UDP dial was incorrect: %+v", dialer)
+	}
+}
+
+func TestUDPAutomaticTailscalePortConflictIsSkipped(t *testing.T) {
+	p, _ := newTestUDPPortPublisher(&fakeNamespaceUDPDialer{})
+	p.InterfaceAddresses = func(string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.ListenPacket = func(context.Context, string) (net.PacketConn, error) {
+		return nil, syscall.EADDRINUSE
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", AutoTailscale: true, HostPort: 19009, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 53, Protocol: "udp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatalf("automatic Tailscale port collision disrupted the UDP publisher: %v", err)
+	}
+	if len(p.listeners) != 0 {
+		t.Fatalf("conflicted automatic Tailscale UDP listener was retained: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestUDPTailscaleContainerReplacementClosesOldNamespaceListenerOnRebindFailure(t *testing.T) {
+	p, _ := newTestUDPPortPublisher(&fakeNamespaceUDPDialer{})
+	p.NamespaceAddresses = func(int, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	var old *recordingPacketConn
+	p.ListenInNamespace = func(_ context.Context, _ int, ns, address string) (net.PacketConn, error) {
+		if ns == "net:[1]" {
+			old, _ = newRecordingPacketConn(address)
+			return old, nil
+		}
+		return nil, fmt.Errorf("injected replacement bind failure")
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[1]", HostPort: 19011, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 53, Protocol: "udp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	target.NetworkPID, target.NetworkNS = 456, "net:[2]"
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err == nil {
+		t.Fatal("expected replacement namespace bind failure")
+	}
+	if old == nil || len(p.listeners) != 0 {
+		t.Fatalf("old Tailscale namespace listener was left orphaned: old=%v listeners=%v", old, p.listeners)
+	}
+	select {
+	case <-old.done:
+	default:
+		t.Fatal("old Tailscale UDP listener remains open")
 	}
 	_ = p.Close()
 }
@@ -334,7 +522,7 @@ func TestUDPPortPublisherEnforcesLANAndContainerAddressRestrictions(t *testing.T
 		t.Fatal("UDP publisher accepted LAN binding while allow_lan_publication is false")
 	}
 	publisher.AllowLAN = true
-	if err := publisher.Sync(context.Background(), []PublishedTarget{udpTargetWithHost(port, "192.168.0.54", "172.18.0.2", 5353)}); err == nil {
+	if err := publisher.Sync(context.Background(), []PublishedTarget{udpTargetWithHost(port, "10.23.42.54", "172.18.0.2", 5353)}); err == nil {
 		t.Fatal("UDP publisher accepted an unassigned Android address")
 	}
 	if err := publisher.Sync(context.Background(), []PublishedTarget{udpTargetWithHost(port, "127.0.0.1", "8.8.8.8", 5353)}); err == nil {

@@ -11,12 +11,14 @@ import (
 )
 
 type Config struct {
-	Version       int    `json:"version"`
-	BaseDir       string `json:"base_dir"`
-	DockerSocket  string `json:"docker_socket"`
-	DockerPIDFile string `json:"docker_pidfile"`
-	DockerBinary  string `json:"docker_binary"`
-	BusyBox       string `json:"busybox"`
+	Version         int                      `json:"version"`
+	BaseDir         string                   `json:"base_dir"`
+	DockerSocket    string                   `json:"docker_socket"`
+	DockerPIDFile   string                   `json:"docker_pidfile"`
+	DockerBinary    string                   `json:"docker_binary"`
+	BusyBox         string                   `json:"busybox"`
+	TailscaleRoutes TailscaleRoutesConfig    `json:"tailscale_routes"`
+	HostServices    []HostServicePublication `json:"host_services,omitempty"`
 
 	Uplink struct {
 		Interface        string `json:"interface"`
@@ -42,6 +44,23 @@ type Config struct {
 		Interval       int `json:"interval_seconds"`
 		CommandTimeout int `json:"command_timeout_seconds"`
 	} `json:"reconcile"`
+}
+
+// TailscaleRoutesConfig controls subnet advertisement by the optional
+// Tailscale provider. An omitted mode keeps the historical automatic behavior.
+type TailscaleRoutesConfig struct {
+	Mode    string   `json:"mode"`
+	Subnets []string `json:"subnets,omitempty"`
+}
+
+// HostServicePublication explicitly publishes one loopback service from
+// Android into the optional Tailscale network namespace.
+type HostServicePublication struct {
+	Interface  string `json:"interface"`
+	Protocol   string `json:"protocol"`
+	HostPort   uint16 `json:"host_port"`
+	TargetHost string `json:"target_host"`
+	TargetPort uint16 `json:"target_port"`
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -74,6 +93,12 @@ func LoadConfig(path string) (*Config, error) {
 func (c *Config) Validate() error {
 	if c.Version != 1 {
 		return fmt.Errorf("unsupported config version: %d", c.Version)
+	}
+	if err := c.TailscaleRoutes.Validate(); err != nil {
+		return err
+	}
+	if err := validateHostServicePublications(c.HostServices); err != nil {
+		return err
 	}
 
 	for _, path := range []string{
@@ -176,5 +201,55 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("unsafe or unsupported network policy")
 	}
 
+	return nil
+}
+
+func validateHostServicePublications(services []HostServicePublication) error {
+	seen := make(map[string]bool, len(services))
+	for _, service := range services {
+		target, err := netip.ParseAddr(service.TargetHost)
+		if service.Interface != "tailscale0" ||
+			(service.Protocol != "tcp" && service.Protocol != "udp") ||
+			service.HostPort == 0 || service.TargetPort == 0 ||
+			err != nil || !target.IsLoopback() {
+			return fmt.Errorf("invalid host service publication: %+v", service)
+		}
+		key := service.Protocol + ":" + fmt.Sprint(service.HostPort)
+		if seen[key] {
+			return fmt.Errorf("duplicate host service publication: %s", key)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+func (c TailscaleRoutesConfig) Validate() error {
+	mode := c.Mode
+	if mode == "" {
+		mode = "automatic"
+	}
+	switch mode {
+	case "automatic":
+		if len(c.Subnets) != 0 {
+			return fmt.Errorf("tailscale_routes.subnets must be empty in automatic mode")
+		}
+	case "manual":
+		if len(c.Subnets) == 0 {
+			return fmt.Errorf("tailscale_routes.subnets is required in manual mode")
+		}
+		seen := make(map[string]bool, len(c.Subnets))
+		for _, raw := range c.Subnets {
+			prefix, err := netip.ParsePrefix(raw)
+			if err != nil || !prefix.Addr().Is4() || !prefix.Addr().IsPrivate() || prefix != prefix.Masked() {
+				return fmt.Errorf("invalid private IPv4 subnet in tailscale_routes.subnets: %q", raw)
+			}
+			if seen[raw] {
+				return fmt.Errorf("duplicate subnet in tailscale_routes.subnets: %q", raw)
+			}
+			seen[raw] = true
+		}
+	default:
+		return fmt.Errorf("invalid tailscale_routes.mode %q: expected automatic or manual", c.Mode)
+	}
 	return nil
 }

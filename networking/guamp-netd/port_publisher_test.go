@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -108,6 +109,14 @@ type fakeNamespaceDialer struct {
 	respond   string
 }
 
+type fakeLoopbackNamespaceDialer struct {
+	fakeNamespaceDialer
+	protocol string
+	pid      int
+	ns       string
+	target   string
+}
+
 func (d *fakeNamespaceDialer) DialContext(_ context.Context, address string) (net.Conn, error) {
 	d.mu.Lock()
 	d.addresses = append(d.addresses, address)
@@ -122,6 +131,132 @@ func (d *fakeNamespaceDialer) DialContext(_ context.Context, address string) (ne
 		_, _ = io.Copy(io.Discard, server)
 	}()
 	return client, nil
+}
+
+func (d *fakeLoopbackNamespaceDialer) DialLoopbackInNamespace(_ context.Context, protocol string, pid int, ns, target string) (net.Conn, error) {
+	d.protocol, d.pid, d.ns, d.target = protocol, pid, ns, target
+	return d.fakeNamespaceDialer.DialContext(context.Background(), target)
+}
+
+func (d *fakeLoopbackNamespaceDialer) DialUDPContext(ctx context.Context, address string) (net.Conn, error) {
+	return d.fakeNamespaceDialer.DialContext(ctx, address)
+}
+
+func TestNativeHostTCPServiceUsesLoopbackNamespaceDialer(t *testing.T) {
+	dialer := &fakeLoopbackNamespaceDialer{
+		fakeNamespaceDialer: fakeNamespaceDialer{respond: "GUAMP_NATIVE_HOST_OK"},
+	}
+	target := PublishedTarget{
+		HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]",
+		HostPort: 18022, Protocol: "tcp", TargetAddress: "127.0.0.1:8022",
+		TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}
+	managed := &managedListener{
+		target: target, closed: make(chan struct{}), conns: make(map[net.Conn]uint64),
+		ctx: context.Background(),
+	}
+	client, peer := net.Pipe()
+	defer peer.Close()
+	go NewTCPPortPublisher(dialer, true).proxy(managed, client)
+	response := make([]byte, len("GUAMP_NATIVE_HOST_OK"))
+	if _, err := io.ReadFull(peer, response); err != nil {
+		t.Fatal(err)
+	}
+	if string(response) != "GUAMP_NATIVE_HOST_OK" || dialer.protocol != "tcp" || dialer.pid != 42 || dialer.ns != "net:[1]" || dialer.target != "127.0.0.1:8022" {
+		t.Fatalf("native host loopback dial was incorrect: response=%q dialer=%+v", response, dialer)
+	}
+}
+
+func TestNativeHostTCPServiceBindsInTailscaleNamespace(t *testing.T) {
+	dialer := &fakeLoopbackNamespaceDialer{}
+	p := NewTCPPortPublisher(dialer, true)
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			t.Fatalf("unexpected interface lookup %q", name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.NamespaceAddresses = func(pid int, ns, name string) ([]netip.Addr, error) {
+		if pid != 123 || ns != "net:[456]" || name != "tailscale0" {
+			t.Fatalf("unexpected Tailscale namespace lookup: %d %s %s", pid, ns, name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	var bind string
+	p.ListenInNamespace = func(_ context.Context, pid int, ns, address string) (net.Listener, error) {
+		if pid != 123 || ns != "net:[456]" {
+			t.Fatalf("unexpected Tailscale namespace listener: %d %s", pid, ns)
+		}
+		bind = address
+		return newFakePublishedListener(address), nil
+	}
+	target := PublishedTarget{
+		HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]",
+		HostPort: 18022, Protocol: "tcp", TargetAddress: "127.0.0.1:8022",
+		TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if bind != "100.64.0.9:18022" || len(p.listeners) != 1 {
+		t.Fatalf("native service did not bind inside Tailscale namespace: bind=%q listeners=%v", bind, p.listeners)
+	}
+}
+
+func TestNativeHostTCPListenerRecoversAfterTailscaleNamespaceReplacement(t *testing.T) {
+	p, _, _ := testPublisher()
+	p.Dialer = &fakeLoopbackNamespaceDialer{}
+	p.InterfaceAddresses = func(string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.NamespaceAddresses = func(int, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.ListenInNamespace = func(_ context.Context, _ int, _, _ string) (net.Listener, error) {
+		return newFakePublishedListener("100.64.0.9:18022"), nil
+	}
+	first := PublishedTarget{
+		HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]",
+		HostPort: 18022, Protocol: "tcp", TargetAddress: "127.0.0.1:8022",
+		TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}
+	if err := p.Sync(context.Background(), []PublishedTarget{first}); err != nil {
+		t.Fatal(err)
+	}
+	old := p.listeners[listenerKeyForTarget(netip.MustParseAddr("100.64.0.9"), 18022, first)]
+	second := first
+	second.NetworkPID = 234
+	second.NetworkNS = "net:[789]"
+	if err := p.Sync(context.Background(), []PublishedTarget{second}); err != nil {
+		t.Fatal(err)
+	}
+	oldClosed := false
+	if old != nil {
+		select {
+		case <-old.closed:
+			oldClosed = true
+		default:
+		}
+	}
+	if old == nil || !oldClosed || len(p.listeners) != 1 {
+		t.Fatalf("old namespace listener survived provider replacement: listeners=%v", p.listeners)
+	}
+	if current := p.listeners[listenerKeyForTarget(netip.MustParseAddr("100.64.0.9"), 18022, second)]; current == nil {
+		t.Fatal("replacement namespace listener was not recovered")
+	}
+	_ = p.Close()
+}
+
+func TestNativeHostPublicationRejectsNonLoopbackTarget(t *testing.T) {
+	p, _, _ := testPublisher()
+	err := p.Sync(context.Background(), []PublishedTarget{{
+		HostInterface: "tailscale0", HostPort: 18022, Protocol: "tcp",
+		TargetAddress: "10.23.42.53:8022", TargetNetPID: 42, TargetNetNS: "net:[1]",
+	}})
+	if err == nil {
+		t.Fatal("non-loopback native host target was accepted")
+	}
 }
 
 func testPublisher() (*TCPPortPublisher, *[]string, *[]*fakePublishedListener) {
@@ -239,6 +374,137 @@ func TestTCPInterfacePublicationFollowsAddressAndRetiresOldListener(t *testing.T
 	_ = p.Close()
 }
 
+func TestTCPOptionalTailscaleInterfacePublishesIPv4AndIPv6(t *testing.T) {
+	p, _, listeners := testPublisher()
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			return nil, fmt.Errorf("unexpected interface %q", name)
+		}
+		return []netip.Addr{
+			netip.MustParseAddr("100.64.0.9"),
+			netip.MustParseAddr("fd7a:115c:a1e0::9"),
+		}, nil
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", HostPort: 19002, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 9000, Protocol: "tcp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*listeners) != 2 {
+		t.Fatalf("expected Tailscale IPv4 and IPv6 listeners, got %v", *listeners)
+	}
+	_ = p.Close()
+}
+
+func TestTCPOptionalTailscaleInterfaceCanBeAbsent(t *testing.T) {
+	p, _, listeners := testPublisher()
+	p.InterfaceAddresses = func(name string) ([]netip.Addr, error) {
+		if name != "tailscale0" {
+			return nil, fmt.Errorf("unexpected interface %q", name)
+		}
+		return nil, nil
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", HostPort: 19003, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 9000, Protocol: "tcp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*listeners) != 0 {
+		t.Fatalf("absent Tailscale interface created listeners: %v", *listeners)
+	}
+	_ = p.Close()
+}
+
+func TestTCPTailscalePublicationUsesProviderNamespace(t *testing.T) {
+	p, _, _ := testPublisher()
+	called := false
+	p.NamespaceAddresses = func(pid int, ns, name string) ([]netip.Addr, error) {
+		if pid != 123 || ns != "net:[456]" || name != "tailscale0" {
+			t.Fatalf("unexpected namespace address request: %d %s %s", pid, ns, name)
+		}
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.ListenInNamespace = func(_ context.Context, pid int, ns, address string) (net.Listener, error) {
+		called = true
+		if pid != 123 || ns != "net:[456]" || address != "100.64.0.9:19006" {
+			t.Fatalf("unexpected namespaced TCP bind: %d %s %s", pid, ns, address)
+		}
+		return newFakePublishedListener(address), nil
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[456]", HostPort: 19006, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 9000, Protocol: "tcp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	if !called || len(p.listeners) != 1 {
+		t.Fatalf("provider namespace listener was not installed: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestTCPAutomaticTailscalePortConflictIsSkipped(t *testing.T) {
+	p, _, listeners := testPublisher()
+	p.InterfaceAddresses = func(string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	p.Listen = func(context.Context, string) (net.Listener, error) {
+		return nil, syscall.EADDRINUSE
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", AutoTailscale: true, HostPort: 19008, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 9000, Protocol: "tcp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatalf("automatic Tailscale port collision disrupted the TCP publisher: %v", err)
+	}
+	if len(p.listeners) != 0 || len(*listeners) != 0 {
+		t.Fatalf("conflicted automatic Tailscale listener was retained: %v", p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestTCPTailscaleContainerReplacementClosesOldNamespaceListenerOnRebindFailure(t *testing.T) {
+	p, _, _ := testPublisher()
+	p.NamespaceAddresses = func(int, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("100.64.0.9")}, nil
+	}
+	var old *fakePublishedListener
+	p.ListenInNamespace = func(_ context.Context, _ int, ns, address string) (net.Listener, error) {
+		if ns == "net:[1]" {
+			old = newFakePublishedListener(address)
+			return old, nil
+		}
+		return nil, fmt.Errorf("injected replacement bind failure")
+	}
+	target := PublishedTarget{HostInterface: "tailscale0", NetworkPID: 123, NetworkNS: "net:[1]", HostPort: 19010, ContainerIPs: []string{"172.18.0.2"}, ContainerPort: 9000, Protocol: "tcp"}
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
+		t.Fatal(err)
+	}
+	target.NetworkPID, target.NetworkNS = 456, "net:[2]"
+	if err := p.Sync(context.Background(), []PublishedTarget{target}); err == nil {
+		t.Fatal("expected replacement namespace bind failure")
+	}
+	if old == nil || !old.isClosed() || len(p.listeners) != 0 {
+		t.Fatalf("old Tailscale namespace listener was left orphaned: old=%v listeners=%v", old, p.listeners)
+	}
+	_ = p.Close()
+}
+
+func TestTailscalePublicationAcceptsOnlyTailscaleAddressRanges(t *testing.T) {
+	for _, address := range []string{
+		"100.64.0.9",
+		"fd7a:115c:a1e0::9",
+	} {
+		if !isPublicationInterfaceAddress("tailscale0", netip.MustParseAddr(address)) {
+			t.Errorf("rejected Tailscale address %s", address)
+		}
+	}
+	for _, address := range []string{
+		"10.23.42.53",
+		"198.51.100.4",
+		"fd00::1",
+		"fe80::1",
+	} {
+		if isPublicationInterfaceAddress("tailscale0", netip.MustParseAddr(address)) {
+			t.Errorf("accepted non-Tailscale address %s", address)
+		}
+	}
+}
+
 func TestTCPPortPublisherRealIPv4AndIPv6LoopbackSockets(t *testing.T) {
 	reservation, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -332,12 +598,12 @@ func TestTCPPortPublisherRejectsExplicitLANAddressWhenDisabledOrUnassigned(t *te
 
 	p, binds, _ = testPublisher()
 	p.HostAddresses = func() ([]netip.Addr, error) {
-		return []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("192.168.0.54")}, nil
+		return []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("10.23.42.54")}, nil
 	}
 	if err := p.Sync(context.Background(), []PublishedTarget{target}); err != nil {
 		t.Fatalf("publisher should follow DHCP to the current private wlan address: %v", err)
 	}
-	if len(*binds) != 1 || (*binds)[0] != "192.168.0.54:18096" {
+	if len(*binds) != 1 || (*binds)[0] != "10.23.42.54:18096" {
 		t.Fatalf("publisher did not replace the stale DHCP address: %v", *binds)
 	}
 }

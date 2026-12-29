@@ -15,7 +15,7 @@ func TestClassifyBinding(t *testing.T) {
 		"127.0.0.2":        "loopback",
 		"0.0.0.0":          "wildcard",
 		"10.254.77.2":      "specific",
-		"10.23.42.53":     "specific",
+		"10.23.42.53":      "specific",
 		"::":               "ipv6",
 		"::1":              "ipv6",
 		"::ffff:127.0.0.1": "ipv6",

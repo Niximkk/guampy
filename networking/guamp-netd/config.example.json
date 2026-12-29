@@ -5,6 +5,9 @@
     "docker_pidfile": "/data/adb/homeserver/lab/run/dockerd.pid",
     "docker_binary": "/data/adb/homeserver/lab/bin/dockerd",
     "busybox": "/data/adb/magisk/busybox",
+    "tailscale_routes": {
+        "mode": "automatic"
+    },
     "uplink": {
         "interface": "wlan0",
         "host_interface": "guamp-host",

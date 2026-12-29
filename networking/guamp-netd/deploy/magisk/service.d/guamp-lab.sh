@@ -13,8 +13,8 @@ DOCKER_SOCKET="$RUN/docker.sock"
 PORTAINER_NAME=portainer
 PORTAINER_DATA="$BASE/volumes/portainer/data"
 PORTAINER_IMAGE_ID=sha256:5b0c0cb1f4373e274b2c481a69388e5513efd5b8ba4312785e7803646d418ed4
-PORTAINER_LABEL=wlan0:9000:9000,lo:9000:9000
-PORTAINER_LEGACY_LABEL=
+PORTAINER_LABEL=wlan0:9000:9000,lo:9000:9000,tailscale0:9000:9000
+PORTAINER_PREVIOUS_LABEL=wlan0:9000:9000,lo:9000:9000
 BB=/data/adb/magisk/busybox
 RUNTIME_SCRIPT="$BASE/scripts/start-runtime.sh"
 RUNTIME_PID="$RUN/runtime-launch.pid"
@@ -320,8 +320,7 @@ start_services() {
     actual_legacy_label=$(DOCKER_HOST="$docker_host" "$DOCKER" inspect "$PORTAINER_NAME" --format '{{index .Config.Labels "net.guamp.publish.tcp"}}' 2>/dev/null)
     actual_mounts=$(DOCKER_HOST="$docker_host" "$DOCKER" inspect "$PORTAINER_NAME" --format '{{range .Mounts}}{{.Source}}={{.Destination}};{{end}}' 2>/dev/null)
     compose_project=$(DOCKER_HOST="$docker_host" "$DOCKER" inspect "$PORTAINER_NAME" --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null)
-    [ "$actual_restart" = unless-stopped ] && [ "$actual_network" = bridge ] &&
-        { [ "$actual_label" = "$PORTAINER_LABEL" ] || [ "$actual_legacy_label" = "$PORTAINER_LEGACY_LABEL" ]; } && [ -z "$compose_project" ] || {
+    [ "$actual_restart" = unless-stopped ] && [ "$actual_network" = bridge ] && [ -z "$compose_project" ] || {
         log "ERROR standalone Portainer configuration mismatch; refusing mutation"
         return 1
     }
@@ -329,6 +328,33 @@ start_services() {
         *"$DOCKER_SOCKET=/var/run/docker.sock;"*"$PORTAINER_DATA=/data;"*|*"$PORTAINER_DATA=/data;"*"$DOCKER_SOCKET=/var/run/docker.sock;"*) ;;
         *) log "ERROR standalone Portainer mounts mismatch; refusing mutation"; return 1 ;;
     esac
+    if [ "$actual_label" != "$PORTAINER_LABEL" ]; then
+        case "$actual_label" in
+            "$PORTAINER_PREVIOUS_LABEL") ;;
+            "")
+                case "$actual_legacy_label" in
+                    *:9000:9000) ;;
+                    *) log "ERROR standalone Portainer publication label mismatch; refusing mutation"; return 1 ;;
+                esac
+                ;;
+            *) log "ERROR standalone Portainer publication label mismatch; refusing mutation"; return 1 ;;
+        esac
+        log "MIGRATE standalone Portainer publication label; preserve /data bind"
+        DOCKER_HOST="$docker_host" "$DOCKER" stop "$PORTAINER_NAME" >> "$LOG" 2>&1 || {
+            log "ERROR standalone Portainer stop failed during label migration"; return 1;
+        }
+        DOCKER_HOST="$docker_host" "$DOCKER" rm "$PORTAINER_NAME" >> "$LOG" 2>&1 || {
+            log "ERROR standalone Portainer remove failed during label migration"; return 1;
+        }
+        DOCKER_HOST="$docker_host" "$DOCKER" run -d --name "$PORTAINER_NAME" \
+            --restart unless-stopped --network bridge --expose 9000/tcp \
+            --label "net.guamp.publish.tcp.interface=$PORTAINER_LABEL" \
+            -v "$DOCKER_SOCKET:/var/run/docker.sock" \
+            -v "$PORTAINER_DATA:/data" "$PORTAINER_IMAGE_ID" >> "$LOG" 2>&1 || {
+            log "ERROR standalone Portainer recreation failed during label migration"; return 1;
+        }
+        log "RECREATE standalone Portainer with dynamic tailnet publication; /data bind preserved"
+    fi
     running=$(DOCKER_HOST="$docker_host" "$DOCKER" inspect "$PORTAINER_NAME" --format '{{.State.Running}}' 2>/dev/null)
     if [ "$running" != true ]; then
         DOCKER_HOST="$docker_host" "$DOCKER" start "$PORTAINER_NAME" >> "$LOG" 2>&1 || {

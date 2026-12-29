@@ -54,7 +54,9 @@ func (e acquisitionExecutor) Run(_ context.Context, name string, args ...string)
 			index = 40
 		}
 		iface := "guamp-host"
-		if index == 40 { iface = "guamp-wan" }
+		if index == 40 {
+			iface = "guamp-wan"
+		}
 		return `[{"ifindex":` + strconv.Itoa(index) + `,"ifname":"` + iface + `","addr_info":[]}]`, nil
 	}
 	return "", errors.New("unexpected command: " + cmd)
@@ -175,7 +177,9 @@ func (e *orphanRecoveryExecutor) Run(_ context.Context, name string, args ...str
 			index = 40
 		}
 		iface := "guamp-host"
-		if index == 40 { iface = "guamp-wan" }
+		if index == 40 {
+			iface = "guamp-wan"
+		}
 		return `[{"ifindex":` + strconv.Itoa(index) + `,"ifname":"` + iface + `","addr_info":[]}]`, nil
 	}
 	return "", errors.New("unexpected command: " + name + " " + command)

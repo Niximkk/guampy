@@ -6,4 +6,4 @@ The Magisk service scripts in this directory are the device integration used by 
 
 Do not put credentials, generated SSH host keys, password verifier files, container state, or runtime logs in source control. Configure secrets on-device with restrictive permissions. For user-managed applications, use interface publishing labels documented in `../../PORT_PUBLISHING.md`.
 
-The source installation was validated on a Moto G9 Play (codename `guamp`) running Android 11, ARM64, with SELinux Enforcing. Cold boot reached SSH and Portainer before first unlock. This does not imply universal Android support.
+The source installation was validated on an Android 11 ARM64 target with SELinux Enforcing. After a controlled cold boot, services recovered automatically; the user manually unlocked the device to make ADB available. Startup before first unlock was not established. This does not imply universal Android support.

@@ -24,7 +24,8 @@ type PortPublicationService struct {
 	LANSubnetInspector interface {
 		LANSubnetConflicts(context.Context) ([]string, error)
 	}
-	lastLANConflictReport string
+	lastLANConflictReport   string
+	lastTailscaleRouteError string
 }
 
 func runPublisherCommand(
@@ -130,16 +131,33 @@ func (s *PortPublicationService) Reconcile(ctx context.Context) error {
 	if err := s.Publisher.Sync(ctx, desired); err != nil {
 		return fmt.Errorf("reconcile host published ports: %w", err)
 	}
+	if routes, ok := s.Source.(interface{ ReconcileTailscaleRoutes(context.Context) error }); ok {
+		err := routes.ReconcileTailscaleRoutes(ctx)
+		if err != nil {
+			report := err.Error()
+			if report != s.lastTailscaleRouteError {
+				fmt.Printf("TAILSCALE_WLAN_ROUTE_RECONCILE_FAILED error=%v\n", err)
+			}
+			s.lastTailscaleRouteError = report
+		} else {
+			if s.lastTailscaleRouteError != "" {
+				fmt.Println("TAILSCALE_WLAN_ROUTE_RECONCILE_RECOVERED")
+			}
+			s.lastTailscaleRouteError = ""
+		}
+	}
 	return nil
 }
 
-func DockerPublishServe(ctx context.Context, cfg *Config) error {
+func DockerPublishPorts(ctx context.Context, cfg *Config) error {
 	hostNamespace, err := validatePublisherPrerequisites(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("publisher prerequisites failed: %w", err)
 	}
 	fmt.Printf("DOCKER_HOST_PORT_LISTENER_NETNS=%s\n", hostNamespace)
 	client := NewDockerClient(cfg.DockerSocket, time.Duration(cfg.Reconcile.CommandTimeout)*time.Second)
+	client.tailscaleRoutes = cfg.TailscaleRoutes
+	client.hostServices = cfg.HostServices
 	defer client.Close()
 	if err := client.Ping(ctx); err != nil {
 		return fmt.Errorf("Docker socket ping failed: %w", err)

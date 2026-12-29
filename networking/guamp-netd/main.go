@@ -126,7 +126,7 @@ func run() error {
 			_, err := validatePublisherPrerequisites(ctx, cfg)
 			return err
 		}
-		if err := runPublisherCommand(ctx, cfg, preflight, DockerPublishServe); err != nil {
+		if err := runPublisherCommand(ctx, cfg, preflight, DockerPublishPorts); err != nil {
 			if ctx.Err() != nil {
 				fmt.Println("GUAMP_SERVICE_STOPPED")
 				return nil

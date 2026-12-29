@@ -12,6 +12,7 @@ const (
 	GUAMPUDPPublishLabel          = "net.guamp.publish.udp"
 	GUAMPTCPInterfacePublishLabel = "net.guamp.publish.tcp.interface"
 	GUAMPUDPInterfacePublishLabel = "net.guamp.publish.udp.interface"
+	GUAMPNetworkNamespaceLabel    = "net.guamp.network-namespace"
 )
 
 type GUAMPTCPDeclaration struct {
@@ -22,8 +23,8 @@ type GUAMPTCPDeclaration struct {
 }
 
 // ParseGUAMPInterfaceDeclarations parses interface:host-port:container-port
-// entries. Only loopback and wlan0 are allowed to prevent mobile, VETH, and WAN
-// publication. wlan0 addresses are resolved on every publisher reconciliation.
+// entries. Only loopback, wlan0, and the optional tailscale0 interface are
+// allowed. wlan0 and tailscale0 addresses are resolved on every reconciliation.
 func ParseGUAMPInterfaceDeclarations(value, protocol string) ([]GUAMPTCPDeclaration, error) {
 	if value == "" || strings.TrimSpace(value) != value {
 		return nil, fmt.Errorf("expected interface:HOST_PORT:CONTAINER_PORT")
@@ -44,8 +45,8 @@ func ParseGUAMPInterfaceDeclarations(value, protocol string) ([]GUAMPTCPDeclarat
 	seen := make(map[string]struct{}, len(parts))
 	for index, part := range parts {
 		fields := strings.Split(part, ":")
-		if len(fields) != 3 || strings.TrimSpace(part) != part || (fields[0] != "wlan0" && fields[0] != "lo") {
-			return nil, fmt.Errorf("publication %d: interface must be wlan0 or lo", index+1)
+		if len(fields) != 3 || strings.TrimSpace(part) != part || !isSupportedPublicationInterface(fields[0]) {
+			return nil, fmt.Errorf("publication %d: interface must be wlan0, lo, or tailscale0", index+1)
 		}
 		hostPort, err := parsePort(fields[1])
 		if err != nil {
@@ -63,6 +64,10 @@ func ParseGUAMPInterfaceDeclarations(value, protocol string) ([]GUAMPTCPDeclarat
 		result = append(result, GUAMPTCPDeclaration{HostInterface: fields[0], HostPort: hostPort, ContainerPort: containerPort})
 	}
 	return result, nil
+}
+
+func isSupportedPublicationInterface(name string) bool {
+	return name == "wlan0" || name == "lo" || name == "tailscale0"
 }
 
 // ParseGUAMPDeclaration parses one complete TCP or UDP publication.

@@ -1,34 +1,88 @@
 # GUAMP port publication
 
-GUAMP publishes a container port through a namespace-aware TCP or UDP proxy.
-Do not add Docker `ports` for the same binding. The Docker socket is never
-published.
+GUAMP publishes container ports through namespace-aware TCP and UDP proxies.
+The Docker socket is never published. All tailnet publication is owned by
+`guamp-netd`.
 
-## Interface labels
+## Interfaces and Docker ports
 
-Use interface labels for new stacks. The publisher resolves the address on
-every reconciliation (five seconds by default), so DHCP changes do not require
-container recreation. Only `wlan0` and `lo` are allowed; cellular, hotspot,
-VETH, and wildcard publication are not.
+The interface-label publisher resolves interface addresses on every
+reconciliation. `wlan0` and `lo` work without Tailscale. `tailscale0` is
+optional and becomes active when GUAMP finds a configured Tailscale namespace
+provider or a native Tailscale interface in Android's network namespace. If
+Tailscale is absent, WLAN and loopback publication continue normally.
+
+Set `net.guamp.network-namespace: "tailscale0"` on a containerized Tailscale
+provider. GUAMP opens tailnet listeners in that provider's current network
+namespace and closes them when the provider namespace is replaced or removed.
+Docker `ports` mappings with wildcard binds are published automatically on
+available configured interfaces. Explicit Docker bind addresses retain their
+scope: a localhost-only mapping is never widened to WLAN or tailnet. Interface
+labels can additionally publish a port that is not present in Docker's port
+map.
 
 ```yaml
 services:
   app:
     image: example/app:arm64
+    ports:
+      - "9000:9000"
     labels:
-      net.guamp.publish.tcp.interface: "wlan0:9000:9000,lo:9000:9000"
-      net.guamp.publish.udp.interface: "wlan0:5353:5353,lo:5353:5353"
+      net.guamp.publish.tcp.interface: "wlan0:9000:9000,lo:9000:9000,tailscale0:9000:9000"
+      net.guamp.publish.udp.interface: "wlan0:5353:5353,lo:5353:5353,tailscale0:5353:5353"
 ```
 
-The syntax is `INTERFACE:HOST_PORT:CONTAINER_PORT`, with comma-separated
-entries and no spaces. `wlan0` resolves to its current private IPv4 address.
-`lo` publishes both `127.0.0.1` and `::1`. When Wi-Fi loses its address,
-`wlan0` listeners are closed while loopback remains available. Old listeners
-are removed after DHCP address changes; the container is not recreated.
+The label syntax is `INTERFACE:HOST_PORT:CONTAINER_PORT`, with comma-separated
+entries and no spaces. `wlan0` follows its current private IPv4 address. `lo`
+publishes on IPv4 and IPv6 loopback. `tailscale0` follows its current Tailscale
+IPv4 and IPv6 addresses. Reconciliation updates destinations after container
+recreation and removes listeners attached to replaced network namespaces.
 
-## Legacy labels
+## Native Android services
 
-The original IP labels remain supported, including lists:
+Host services are published only when explicitly listed in `host_services` in
+the `guamp-netd` configuration. They support TCP or UDP and only accept
+loopback targets, so publication does not depend on WLAN or container IPs.
+
+```json
+"host_services": [
+  {
+    "interface": "tailscale0",
+    "protocol": "tcp",
+    "host_port": 8022,
+    "target_host": "127.0.0.1",
+    "target_port": 8022
+  }
+]
+```
+
+This is how native Dropbear is published to the tailnet. Host services are not
+discovered or exposed automatically.
+
+## Tailscale route configuration
+
+The optional `tailscale_routes` setting supports `automatic`, which tracks the
+current IPv4 prefix on Android `wlan0`, and `manual`, which announces only the
+configured prefixes. A manual installation must supply its own subnet values;
+there is no project default. Route reconciliation preserves the configured
+exit-node advertisement and withdraws obsolete automatically discovered WLAN
+prefixes. New routes still need tailnet approval unless policy `autoApprovers`
+explicitly approves them.
+
+```json
+"tailscale_routes": {
+  "mode": "manual",
+  "subnets": ["<installation-prefix>"]
+}
+```
+
+The Tailscale integration is optional. Without the provider or native
+interface, the daemon continues publishing other configured interfaces and
+does not add a runtime dependency on Tailscale.
+
+## Legacy IP labels
+
+The original IP labels remain supported:
 
 ```yaml
 labels:
@@ -36,21 +90,24 @@ labels:
   net.guamp.publish.udp: "10.23.42.53:53:53"
 ```
 
-The legacy syntax is `HOST_IP:HOST_PORT:CONTAINER_PORT`. If its private host
-address is no longer assigned, GUAMP follows the current private IPv4 on
-`wlan0`; the configured `preserve_loopback_bindings` option also keeps
-`127.0.0.1` and `::1` available. This behavior allows existing containers,
-including Portainer, to survive network changes without changing immutable
-Docker labels. IPv4 wildcard mappings from Docker are limited to loopback and
-private `wlan0`; they never bind every host interface.
+If a legacy private address is no longer assigned, GUAMP follows the current
+private IPv4 address on `wlan0`; `preserve_loopback_bindings` can retain
+`127.0.0.1` and `::1`. Wildcard Docker mappings are limited to configured
+loopback and private WLAN addresses. WAN publication is disabled by default.
 
-TCP and UDP may share the same address and port, while duplicate allocations
-inside one protocol are rejected. Container destinations always come from a
-live Docker inspection and use the existing pinned namespace dialer. The
-publisher polls Docker state and events, updates destination IPs and closes
-stale listeners/sessions when labels, containers, addresses, or networks
-change.
+## Validation record
 
-Portainer's existing `10.23.42.53:9000:9000` label is preserved. Its current
-instance therefore gets IPv4 LAN, `127.0.0.1`, and `::1` listeners from the
-legacy compatibility path without container recreation.
+Internal tests on the installed implementation covered dynamic Portainer and
+Pi-hole Web publication, DNS over TCP and UDP on both tailnet address families,
+native Android SSH through loopback, wildcard Docker ports, explicit-bind
+scope, provider absence and recovery, container recreation, Tailscale namespace
+recreation, simulated WLAN-prefix changes, and listener cleanup. The existing
+volumes, Tailscale authentication, exit-node advertisement, manual route
+configuration, and SELinux Enforcing state were observed across a controlled
+cold boot. The device had been manually unlocked to make ADB available, so
+startup before the first unlock is not established.
+
+External peer access, actual exit-node traffic, and subnet forwarding on the
+installation's destination WLAN remain pending. Internal namespace checks do
+not count as external tailnet validation. Manual subnet routing must be tested
+on the network it names and after tailnet route approval.

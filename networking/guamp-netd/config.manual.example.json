@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "base_dir": "/data/adb/homeserver/lab",
+  "docker_socket": "/data/adb/homeserver/lab/run/docker.sock",
+  "docker_pidfile": "/data/adb/homeserver/lab/run/dockerd.pid",
+  "docker_binary": "/data/adb/homeserver/lab/bin/dockerd",
+  "busybox": "/data/adb/magisk/busybox",
+  "uplink": {
+    "interface": "wlan0",
+    "host_interface": "guamp-host",
+    "guest_interface": "guamp-wan",
+    "host_address": "10.254.77.1/30",
+    "guest_address": "10.254.77.2/30",
+    "routing_priority_outbound": 9000,
+    "routing_priority_inbound": 9001,
+    "disable_ipv6": true
+  },
+  "firewall": {
+    "chain_prefix": "GUAMP",
+    "lock_timeout_seconds": 5,
+    "allow_lan_publication": true,
+    "allow_wan_publication": false,
+    "preserve_loopback_bindings": true,
+    "protect_host_ports": true
+  },
+  "reconcile": {
+    "interval_seconds": 5,
+    "command_timeout_seconds": 15
+  },
+  "tailscale_routes": {
+    "mode": "manual",
+    "subnets": ["192.0.2.0/24"]
+  },
+  "host_services": [
+    {
+      "interface": "tailscale0",
+      "protocol": "tcp",
+      "host_port": 8022,
+      "target_host": "127.0.0.1",
+      "target_port": 8022
+    }
+  ]
+}

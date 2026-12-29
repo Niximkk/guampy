@@ -118,8 +118,8 @@ func TestRouteOverlap(t *testing.T) {
 		route    string
 		conflict bool
 	}{
-		{"default via 192.168.0.1 dev wlan0", false},
-		{"192.168.0.0/24 dev wlan0", false},
+		{"default via 10.23.42.1 dev wlan0", false},
+		{"10.23.42.0/24 dev wlan0", false},
 		{"172.18.0.0/16 dev docker0", false},
 		{"10.254.77.0/30 dev test0", true},
 		{"10.254.0.0/16 dev test0", true},

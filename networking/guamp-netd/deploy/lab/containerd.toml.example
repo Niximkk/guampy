@@ -1,0 +1,27 @@
+version = 2
+
+root = "/data/adb/homeserver/lab/docker/containerd"
+state = "/data/adb/homeserver/lab/run/ctd"
+temp = "/data/adb/homeserver/lab/tmp"
+
+disabled_plugins = ["io.containerd.grpc.v1.cri"]
+
+[grpc]
+  address = "/data/adb/homeserver/lab/run/ctd/containerd.sock"
+
+[ttrpc]
+  address = "/data/adb/homeserver/lab/run/ctd/containerd.sock.ttrpc"
+
+[debug]
+  level = "debug"
+
+[plugins."io.containerd.internal.v1.opt"]
+  path = "/data/adb/homeserver/lab/docker/opt"
+
+[plugins."io.containerd.runtime.v1.linux"]
+  shim = "containerd-shim"
+  runtime = "runc"
+  runtime_root = "/data/adb/homeserver/lab/run/runtime-v1"
+
+[plugins."io.containerd.runtime.v2.task"]
+  platforms = ["linux/arm64"]

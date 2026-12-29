@@ -14,9 +14,8 @@ services:
       - pihole-dnsmasq:/etc/dnsmasq.d
       - ../../../networking/guamp-netd/deploy/lab/guamp-android-inet-groups.sh:/etc/cont-init.d/05-guamp-android-inet-groups.sh:ro
     labels:
-      net.guamp.publish.tcp.interface: "wlan0:8080:80,lo:8080:80,wlan0:53:53,lo:53:53"
-      net.guamp.publish.udp.interface: "wlan0:53:53,lo:53:53"
-      net.guamp.publish.tcp: "wlan0:53:53"
+      net.guamp.publish.tcp.interface: "wlan0:8080:80,lo:8080:80,wlan0:53:53,lo:53:53,tailscale0:53:53,tailscale0:8080:80"
+      net.guamp.publish.udp.interface: "wlan0:53:53,lo:53:53,tailscale0:53:53"
 
 volumes:
   pihole-etc:

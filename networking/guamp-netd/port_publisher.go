@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -18,13 +19,25 @@ type NamespaceTCPDialer interface {
 	DialContext(context.Context, string) (net.Conn, error)
 }
 
+// LoopbackNamespaceDialer connects only to an explicit loopback address inside
+// a pinned network namespace. It is used for opt-in native Android services.
+type LoopbackNamespaceDialer interface {
+	DialLoopbackInNamespace(context.Context, string, int, string, string) (net.Conn, error)
+}
+
 type PublishedTarget struct {
 	HostIP        string
 	HostInterface string
+	NetworkPID    int
+	NetworkNS     string
+	AutoTailscale bool
 	HostPort      uint16
 	ContainerIPs  []string
 	ContainerPort uint16
 	Protocol      string
+	TargetAddress string
+	TargetNetPID  int
+	TargetNetNS   string
 }
 
 type managedListener struct {
@@ -47,6 +60,8 @@ type TCPPortPublisher struct {
 	Listen             func(context.Context, string) (net.Listener, error)
 	HostAddresses      func() ([]netip.Addr, error)
 	InterfaceAddresses func(string) ([]netip.Addr, error)
+	NamespaceAddresses func(int, string, string) ([]netip.Addr, error)
+	ListenInNamespace  func(context.Context, int, string, string) (net.Listener, error)
 	AllowLAN           bool
 	PreserveLoopback   bool
 	mu                 sync.Mutex
@@ -67,6 +82,8 @@ func NewTCPPortPublisher(dialer NamespaceTCPDialer, allowLAN bool) *TCPPortPubli
 		},
 		HostAddresses:      localIPv4Addresses,
 		InterfaceAddresses: localInterfaceAddresses,
+		NamespaceAddresses: interfaceAddressesInNamespace,
+		ListenInNamespace:  listenTCPInNamespace,
 		listeners:          make(map[string]*managedListener),
 	}
 }
@@ -91,12 +108,12 @@ func localIPv4Addresses() ([]netip.Addr, error) {
 }
 
 func localInterfaceAddresses(name string) ([]netip.Addr, error) {
-	if name != "lo" && name != "wlan0" {
+	if !isSupportedPublicationInterface(name) {
 		return nil, fmt.Errorf("publication interface %q is not permitted", name)
 	}
 	iface, err := net.InterfaceByName(name)
 	if err != nil {
-		if name == "wlan0" && strings.Contains(err.Error(), "no such network interface") {
+		if (name == "wlan0" || name == "tailscale0") && strings.Contains(err.Error(), "no such network interface") {
 			return nil, nil
 		}
 		return nil, err
@@ -130,10 +147,7 @@ func localInterfaceAddresses(name string) ([]netip.Addr, error) {
 			addr = prefix.Addr()
 		}
 		addr = addr.Unmap()
-		if name == "lo" && !addr.IsLoopback() {
-			continue
-		}
-		if name == "wlan0" && (!addr.Is4() || !addr.IsPrivate()) {
+		if !isPublicationInterfaceAddress(name, addr) {
 			continue
 		}
 		if !seen[addr] {
@@ -143,6 +157,24 @@ func localInterfaceAddresses(name string) ([]netip.Addr, error) {
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Less(result[j]) })
 	return result, nil
+}
+
+var (
+	tailscaleIPv4Prefix = netip.MustParsePrefix("100.64.0.0/10")
+	tailscaleIPv6Prefix = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+)
+
+func isPublicationInterfaceAddress(name string, addr netip.Addr) bool {
+	switch name {
+	case "lo":
+		return addr.IsLoopback()
+	case "wlan0":
+		return addr.Is4() && addr.IsPrivate()
+	case "tailscale0":
+		return tailscaleIPv4Prefix.Contains(addr) || tailscaleIPv6Prefix.Contains(addr)
+	default:
+		return false
+	}
 }
 
 func (p *TCPPortPublisher) bindAddresses(hostIP string) ([]netip.Addr, error) {
@@ -235,14 +267,28 @@ func (p *TCPPortPublisher) targetAddresses(target PublishedTarget) ([]netip.Addr
 	if p.InterfaceAddresses == nil {
 		return nil, fmt.Errorf("interface address inspector unavailable")
 	}
-	if target.HostInterface != "wlan0" && target.HostInterface != "lo" {
+	if !isSupportedPublicationInterface(target.HostInterface) {
 		return nil, fmt.Errorf("publication interface %q is not permitted", target.HostInterface)
+	}
+	if target.HostInterface == "tailscale0" && target.NetworkPID > 0 && target.NetworkNS != "" {
+		if p.NamespaceAddresses == nil {
+			return nil, fmt.Errorf("network namespace address inspector unavailable")
+		}
+		return p.NamespaceAddresses(target.NetworkPID, target.NetworkNS, target.HostInterface)
 	}
 	return p.InterfaceAddresses(target.HostInterface)
 }
 
 func listenerKey(host netip.Addr, port uint16) string {
 	return net.JoinHostPort(host.String(), strconv.Itoa(int(port))) + "/tcp"
+}
+
+func listenerKeyForTarget(host netip.Addr, port uint16, target PublishedTarget) string {
+	key := listenerKey(host, port)
+	if target.HostInterface == "tailscale0" && target.NetworkNS != "" {
+		return key + "@" + target.NetworkNS
+	}
+	return key
 }
 
 func (p *TCPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) error {
@@ -257,13 +303,28 @@ func (p *TCPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 		if strings.ToLower(target.Protocol) != "tcp" {
 			return fmt.Errorf("published %s forwarding is not supported", target.Protocol)
 		}
-		if target.HostPort == 0 || target.ContainerPort == 0 || len(target.ContainerIPs) == 0 || (target.HostIP == "" && target.HostInterface == "") {
+		if target.HostPort == 0 || (target.HostIP == "" && target.HostInterface == "") {
 			return fmt.Errorf("incomplete TCP published port binding")
 		}
-		for _, raw := range target.ContainerIPs {
-			addr, err := netip.ParseAddr(raw)
-			if err != nil || !addr.Is4() || addr.IsUnspecified() || addr.IsMulticast() || !addr.IsPrivate() {
-				return fmt.Errorf("invalid container IPv4 address %q", raw)
+		if target.TargetAddress != "" {
+			if target.HostInterface != "tailscale0" || target.TargetNetPID <= 1 || target.TargetNetNS == "" || len(target.ContainerIPs) != 0 {
+				return fmt.Errorf("invalid native host TCP target")
+			}
+			if _, ok := p.Dialer.(LoopbackNamespaceDialer); !ok {
+				return fmt.Errorf("native host TCP namespace dialer is unavailable")
+			}
+			if err := validateLoopbackTargetAddress(target.TargetAddress); err != nil {
+				return err
+			}
+		} else {
+			if target.ContainerPort == 0 || len(target.ContainerIPs) == 0 {
+				return fmt.Errorf("incomplete TCP container target")
+			}
+			for _, raw := range target.ContainerIPs {
+				addr, err := netip.ParseAddr(raw)
+				if err != nil || !addr.Is4() || addr.IsUnspecified() || addr.IsMulticast() || !addr.IsPrivate() {
+					return fmt.Errorf("invalid container IPv4 address %q", raw)
+				}
 			}
 		}
 		binds, err := p.targetAddresses(target)
@@ -271,7 +332,7 @@ func (p *TCPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 			return err
 		}
 		for _, host := range binds {
-			key := listenerKey(host, target.HostPort)
+			key := listenerKeyForTarget(host, target.HostPort, target)
 			if _, exists := prepared[key]; exists {
 				return fmt.Errorf("duplicate published TCP port allocation at %s", key)
 			}
@@ -288,13 +349,39 @@ func (p *TCPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 	if p.closed {
 		return fmt.Errorf("TCP port publisher is closed")
 	}
+	for key, current := range p.listeners {
+		if current.target.HostInterface != "tailscale0" || current.target.NetworkNS == "" {
+			continue
+		}
+		if _, keep := prepared[key]; keep {
+			continue
+		}
+		_ = current.close()
+		delete(p.listeners, key)
+	}
 	created := make(map[string]*managedListener)
 	for key, item := range prepared {
 		if _, exists := p.listeners[key]; exists {
 			continue
 		}
-		listener, err := p.Listen(ctx, net.JoinHostPort(item.host.String(), strconv.Itoa(int(item.target.HostPort))))
+		address := net.JoinHostPort(item.host.String(), strconv.Itoa(int(item.target.HostPort)))
+		var listener net.Listener
+		var err error
+		if item.target.HostInterface == "tailscale0" && item.target.NetworkPID > 0 && item.target.NetworkNS != "" {
+			if p.ListenInNamespace == nil {
+				err = fmt.Errorf("network namespace listener unavailable")
+			} else {
+				listener, err = p.ListenInNamespace(ctx, item.target.NetworkPID, item.target.NetworkNS, address)
+			}
+		} else {
+			listener, err = p.Listen(ctx, address)
+		}
 		if err != nil {
+			if item.target.HostInterface == "tailscale0" && errors.Is(err, syscall.EADDRINUSE) {
+				fmt.Printf("DOCKER_HOST_PORT_TAILSCALE_PORT_CONFLICT address=%s automatic=%t error=%v\n", key, item.target.AutoTailscale, err)
+				delete(prepared, key)
+				continue
+			}
 			var rollbackErr error
 			for _, current := range created {
 				rollbackErr = errors.Join(rollbackErr, current.close())
@@ -340,7 +427,7 @@ func (m *managedListener) setTarget(target PublishedTarget) {
 }
 
 func samePublishedTarget(a, b PublishedTarget) bool {
-	if a.HostIP != b.HostIP || a.HostInterface != b.HostInterface || a.HostPort != b.HostPort || a.ContainerPort != b.ContainerPort || a.Protocol != b.Protocol || len(a.ContainerIPs) != len(b.ContainerIPs) {
+	if a.HostIP != b.HostIP || a.HostInterface != b.HostInterface || a.NetworkPID != b.NetworkPID || a.NetworkNS != b.NetworkNS || a.AutoTailscale != b.AutoTailscale || a.HostPort != b.HostPort || a.ContainerPort != b.ContainerPort || a.Protocol != b.Protocol || a.TargetAddress != b.TargetAddress || a.TargetNetPID != b.TargetNetPID || a.TargetNetNS != b.TargetNetNS || len(a.ContainerIPs) != len(b.ContainerIPs) {
 		return false
 	}
 	for i := range a.ContainerIPs {
@@ -349,6 +436,21 @@ func samePublishedTarget(a, b PublishedTarget) bool {
 		}
 	}
 	return true
+}
+
+func validateLoopbackTargetAddress(address string) error {
+	target, err := netip.ParseAddrPort(address)
+	if err != nil || !target.Addr().IsLoopback() || target.Port() == 0 {
+		return fmt.Errorf("native host target must be an explicit loopback IP and nonzero port")
+	}
+	return nil
+}
+
+func publishedTargetDescription(target PublishedTarget) string {
+	if target.TargetAddress != "" {
+		return target.TargetAddress
+	}
+	return fmt.Sprintf("%v:%d", target.ContainerIPs, target.ContainerPort)
 }
 
 func (m *managedListener) getTarget() (PublishedTarget, uint64) {
@@ -460,10 +562,18 @@ func (p *TCPPortPublisher) proxy(managed *managedListener, client net.Conn) {
 	defer cancel()
 	var upstream net.Conn
 	var err error
-	for _, ip := range target.ContainerIPs {
-		upstream, err = p.Dialer.DialContext(ctx, net.JoinHostPort(ip, strconv.Itoa(int(target.ContainerPort))))
-		if err == nil {
-			break
+	if target.TargetAddress != "" {
+		dialer, ok := p.Dialer.(LoopbackNamespaceDialer)
+		if !ok {
+			return
+		}
+		upstream, err = dialer.DialLoopbackInNamespace(ctx, "tcp", target.TargetNetPID, target.TargetNetNS, target.TargetAddress)
+	} else {
+		for _, ip := range target.ContainerIPs {
+			upstream, err = p.Dialer.DialContext(ctx, net.JoinHostPort(ip, strconv.Itoa(int(target.ContainerPort))))
+			if err == nil {
+				break
+			}
 		}
 	}
 	if err != nil {

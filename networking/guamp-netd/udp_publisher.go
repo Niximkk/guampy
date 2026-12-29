@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -27,6 +28,8 @@ type UDPPortPublisher struct {
 	ListenPacket       func(context.Context, string) (net.PacketConn, error)
 	HostAddresses      func() ([]netip.Addr, error)
 	InterfaceAddresses func(string) ([]netip.Addr, error)
+	NamespaceAddresses func(int, string, string) ([]netip.Addr, error)
+	ListenInNamespace  func(context.Context, int, string, string) (net.PacketConn, error)
 	AllowLAN           bool
 	PreserveLoopback   bool
 	IdleTimeout        time.Duration
@@ -49,6 +52,8 @@ func NewUDPPortPublisher(dialer NamespaceUDPDialer, allowLAN bool) *UDPPortPubli
 		},
 		HostAddresses:      localIPv4Addresses,
 		InterfaceAddresses: localInterfaceAddresses,
+		NamespaceAddresses: interfaceAddressesInNamespace,
+		ListenInNamespace:  listenUDPInNamespace,
 		IdleTimeout:        defaultUDPSessionIdleTimeout,
 		MaxSessions:        defaultUDPMaxClientSessions,
 		listeners:          make(map[string]*managedUDPListener),
@@ -99,25 +104,47 @@ func (p *UDPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 		if strings.ToLower(target.Protocol) != "udp" {
 			return fmt.Errorf("published %s forwarding passed to UDP publisher", target.Protocol)
 		}
-		if target.HostPort == 0 || target.ContainerPort == 0 || len(target.ContainerIPs) == 0 || (target.HostIP == "" && target.HostInterface == "") {
+		if target.HostPort == 0 || (target.HostIP == "" && target.HostInterface == "") {
 			return fmt.Errorf("incomplete UDP published port binding")
 		}
-		for _, raw := range target.ContainerIPs {
-			addr, err := netip.ParseAddr(raw)
-			if err != nil || !addr.Is4() || addr.IsUnspecified() || addr.IsMulticast() || !addr.IsPrivate() {
-				return fmt.Errorf("invalid container IPv4 address %q", raw)
+		if target.TargetAddress != "" {
+			if target.HostInterface != "tailscale0" || target.TargetNetPID <= 1 || target.TargetNetNS == "" || len(target.ContainerIPs) != 0 {
+				return fmt.Errorf("invalid native host UDP target")
+			}
+			if _, ok := p.Dialer.(LoopbackNamespaceDialer); !ok {
+				return fmt.Errorf("native host UDP namespace dialer is unavailable")
+			}
+			if err := validateLoopbackTargetAddress(target.TargetAddress); err != nil {
+				return err
+			}
+		} else {
+			if target.ContainerPort == 0 || len(target.ContainerIPs) == 0 {
+				return fmt.Errorf("incomplete UDP container target")
+			}
+			for _, raw := range target.ContainerIPs {
+				addr, err := netip.ParseAddr(raw)
+				if err != nil || !addr.Is4() || addr.IsUnspecified() || addr.IsMulticast() || !addr.IsPrivate() {
+					return fmt.Errorf("invalid container IPv4 address %q", raw)
+				}
 			}
 		}
 		var binds []netip.Addr
 		var err error
 		if target.HostInterface != "" {
-			if target.HostInterface != "wlan0" && target.HostInterface != "lo" {
+			if !isSupportedPublicationInterface(target.HostInterface) {
 				return fmt.Errorf("publication interface %q is not permitted", target.HostInterface)
 			}
 			if p.InterfaceAddresses == nil {
 				return fmt.Errorf("interface address inspector unavailable")
 			}
-			binds, err = p.InterfaceAddresses(target.HostInterface)
+			if target.HostInterface == "tailscale0" && target.NetworkPID > 0 && target.NetworkNS != "" {
+				if p.NamespaceAddresses == nil {
+					return fmt.Errorf("network namespace address inspector unavailable")
+				}
+				binds, err = p.NamespaceAddresses(target.NetworkPID, target.NetworkNS, target.HostInterface)
+			} else {
+				binds, err = p.InterfaceAddresses(target.HostInterface)
+			}
 		} else {
 			binds, err = resolveLegacyHostAddresses(target.HostIP, p.AllowLAN, p.PreserveLoopback, p.HostAddresses)
 		}
@@ -125,7 +152,7 @@ func (p *UDPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 			return err
 		}
 		for _, host := range binds {
-			key := udpListenerKey(host, target.HostPort)
+			key := udpListenerKeyForTarget(host, target.HostPort, target)
 			if _, exists := prepared[key]; exists {
 				return fmt.Errorf("duplicate published UDP port allocation at %s", key)
 			}
@@ -142,13 +169,39 @@ func (p *UDPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 	if p.closed {
 		return fmt.Errorf("UDP port publisher is closed")
 	}
+	for key, current := range p.listeners {
+		if current.target.HostInterface != "tailscale0" || current.target.NetworkNS == "" {
+			continue
+		}
+		if _, keep := prepared[key]; keep {
+			continue
+		}
+		_ = current.close()
+		delete(p.listeners, key)
+	}
 	created := make(map[string]*managedUDPListener)
 	for key, item := range prepared {
 		if _, exists := p.listeners[key]; exists {
 			continue
 		}
-		packet, err := p.ListenPacket(ctx, net.JoinHostPort(item.host.String(), strconv.Itoa(int(item.target.HostPort))))
+		address := net.JoinHostPort(item.host.String(), strconv.Itoa(int(item.target.HostPort)))
+		var packet net.PacketConn
+		var err error
+		if item.target.HostInterface == "tailscale0" && item.target.NetworkPID > 0 && item.target.NetworkNS != "" {
+			if p.ListenInNamespace == nil {
+				err = fmt.Errorf("network namespace listener unavailable")
+			} else {
+				packet, err = p.ListenInNamespace(ctx, item.target.NetworkPID, item.target.NetworkNS, address)
+			}
+		} else {
+			packet, err = p.ListenPacket(ctx, address)
+		}
 		if err != nil {
+			if item.target.HostInterface == "tailscale0" && errors.Is(err, syscall.EADDRINUSE) {
+				fmt.Printf("DOCKER_HOST_PORT_UDP_TAILSCALE_PORT_CONFLICT address=%s automatic=%t error=%v\n", key, item.target.AutoTailscale, err)
+				delete(prepared, key)
+				continue
+			}
 			var rollbackErr error
 			for _, current := range created {
 				rollbackErr = errors.Join(rollbackErr, current.close())
@@ -181,6 +234,14 @@ func (p *UDPPortPublisher) Sync(ctx context.Context, desired []PublishedTarget) 
 
 func udpListenerKey(host netip.Addr, port uint16) string {
 	return net.JoinHostPort(host.String(), strconv.Itoa(int(port))) + "/udp"
+}
+
+func udpListenerKeyForTarget(host netip.Addr, port uint16, target PublishedTarget) string {
+	key := udpListenerKey(host, port)
+	if target.HostInterface == "tailscale0" && target.NetworkNS != "" {
+		return key + "@" + target.NetworkNS
+	}
+	return key
 }
 
 func (m *managedUDPListener) getTarget() (PublishedTarget, uint64) {
@@ -342,13 +403,22 @@ func (s *udpClientSession) run() {
 	defer cancel()
 	var conn net.Conn
 	var err error
-	for _, ip := range s.target.ContainerIPs {
-		conn, err = s.dialer.DialUDPContext(ctx, net.JoinHostPort(ip, strconv.Itoa(int(s.target.ContainerPort))))
-		if err == nil {
-			break
+	if s.target.TargetAddress != "" {
+		dialer, ok := s.dialer.(LoopbackNamespaceDialer)
+		if !ok {
+			return
+		}
+		conn, err = dialer.DialLoopbackInNamespace(ctx, "udp", s.target.TargetNetPID, s.target.TargetNetNS, s.target.TargetAddress)
+	} else {
+		for _, ip := range s.target.ContainerIPs {
+			conn, err = s.dialer.DialUDPContext(ctx, net.JoinHostPort(ip, strconv.Itoa(int(s.target.ContainerPort))))
+			if err == nil {
+				break
+			}
 		}
 	}
 	if err != nil {
+		fmt.Printf("DOCKER_HOST_PORT_UDP_SESSION_DIAL_FAILED target=%s error=%v\n", publishedTargetDescription(s.target), err)
 		return
 	}
 	if !s.setConn(conn) {
@@ -360,7 +430,10 @@ func (s *udpClientSession) run() {
 		for {
 			n, readErr := conn.Read(buffer)
 			if n > 0 || readErr == nil {
-				_, _ = s.owner.packet.WriteTo(buffer[:n], s.remote)
+				written, writeErr := s.owner.packet.WriteTo(buffer[:n], s.remote)
+				if writeErr != nil || written != n {
+					fmt.Printf("DOCKER_HOST_PORT_UDP_REPLY_FAILED remote=%s bytes=%d written=%d error=%v\n", s.remote, n, written, writeErr)
+				}
 				s.notifyActivity()
 			}
 			if readErr != nil {
@@ -375,6 +448,7 @@ func (s *udpClientSession) run() {
 		select {
 		case packet := <-s.queue:
 			if _, err := conn.Write(packet); err != nil {
+				fmt.Printf("DOCKER_HOST_PORT_UDP_FORWARD_FAILED remote=%s error=%v\n", s.remote, err)
 				return
 			}
 			resetTimer(idle, s.idle)

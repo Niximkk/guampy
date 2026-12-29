@@ -73,6 +73,38 @@ func TestInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestHostServicePublicationConfigIsExplicitAndLoopbackOnly(t *testing.T) {
+	cfg, err := LoadConfig("config.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.HostServices = []HostServicePublication{{
+		Interface: "tailscale0", Protocol: "tcp", HostPort: 8022,
+		TargetHost: "127.0.0.1", TargetPort: 8022,
+	}}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("valid explicit loopback publication rejected: %v", err)
+	}
+	for _, invalid := range []HostServicePublication{
+		{Interface: "wlan0", Protocol: "tcp", HostPort: 8022, TargetHost: "127.0.0.1", TargetPort: 8022},
+		{Interface: "tailscale0", Protocol: "tcp", HostPort: 8022, TargetHost: "10.23.42.53", TargetPort: 8022},
+		{Interface: "tailscale0", Protocol: "tcp", HostPort: 0, TargetHost: "127.0.0.1", TargetPort: 8022},
+		{Interface: "tailscale0", Protocol: "icmp", HostPort: 8022, TargetHost: "127.0.0.1", TargetPort: 8022},
+	} {
+		cfg.HostServices = []HostServicePublication{invalid}
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("unsafe host service publication accepted: %+v", invalid)
+		}
+	}
+	cfg.HostServices = []HostServicePublication{
+		{Interface: "tailscale0", Protocol: "tcp", HostPort: 8022, TargetHost: "127.0.0.1", TargetPort: 8022},
+		{Interface: "tailscale0", Protocol: "tcp", HostPort: 8022, TargetHost: "127.0.0.1", TargetPort: 22},
+	}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("duplicate native host listener was accepted")
+	}
+}
+
 func TestInstanceLock(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "netd.lock")
 
