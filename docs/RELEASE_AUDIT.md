@@ -51,6 +51,11 @@ proprietary firmware is included.
 - Existing device validation demonstrated automatic recovery after cold boot
   only after the user manually unlocked the phone to enable ADB. Startup
   before first unlock remains unproven.
+- On 2026-12-29, a WLAN IPv4 address change through Android Settings was
+  validated without manual service restarts for ICMP, TCP ports 53/8022/8080/
+  9000, Portainer HTTP, Pi-hole Web, and Pi-hole DNS A/AAAA record resolution.
+  This does not validate SSH authentication, old-listener removal, DNS IPv6
+  transport, or external Tailscale behavior.
 - External tailnet peer access, real exit-node traffic, and subnet routing on
   the destination WLAN remain unvalidated.
 - The kernel clean build has matching exports and symbol names but retains

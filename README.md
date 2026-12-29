@@ -13,6 +13,9 @@ The runtime uses Docker Engine (Moby), containerd, and runc with Android-specifi
 - Isolated network and mount namespaces, with cgroups and resource limits.
 - Persistent OverlayFS-backed container storage.
 - TCP and UDP publishing bound to changing network interface addresses.
+- Hardware validation of WLAN IPv4 address reconciliation for tested services:
+  ICMP, TCP reachability, Portainer HTTP, Pi-hole Web, and Pi-hole DNS A/AAAA
+  record resolution (2026-12-29).
 - Magisk boot integration and automatic service recovery.
 - Native SSH access through Dropbear.
 - Portainer compatibility (optional; Portainer HTTP has no transport encryption).
@@ -22,7 +25,7 @@ The runtime uses Docker Engine (Moby), containerd, and runc with Android-specifi
   was manually unlocked to enable ADB, so startup before first unlock was not
   established.
 
-These are device-specific results, not a compatibility promise for arbitrary Android phones. Root access and a compatible kernel are required. Portainer and application containers are optional. Real transitions across networks, prolonged stability, SFTP, mDNS, and power-on from charger mode are not claimed as complete.
+These are device-specific results, not a compatibility promise for arbitrary Android phones. Root access and a compatible kernel are required. Portainer and application containers are optional. Switching between WLAN networks, prolonged stability, SSH authentication, DNS transport over IPv6, external tailnet peer access, exit-node forwarding, subnet routing, SFTP, mDNS, and power-on from charger mode are not claimed as complete.
 
 ## Architecture
 
