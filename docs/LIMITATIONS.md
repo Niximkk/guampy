@@ -5,7 +5,9 @@
 - Only the Motorola Moto G9 Play (`guamp`), Android 11, ARM64 has been validated.
 - Other Android devices are not universally supported and can require different kernel, vendor module, SELinux, cgroup, and boot adaptations.
 - Root and a compatible kernel are prerequisites.
-- Cold boot was validated on the original device, with SSH and Portainer reachable before the first screen unlock. This is not a claim about every boot path or device.
+- Automatic service recovery was observed after a controlled cold boot. The
+  device was manually unlocked to enable ADB, so startup before first unlock
+  was not established.
 - A real transition between networks and prolonged stability have not been established as completed validations.
 - SFTP is not included in the installed Dropbear build; SCP is the documented transfer method.
 - No mDNS responder or `guamp.local` configuration is included. Android's existing mDNS service may already own UDP 5353.

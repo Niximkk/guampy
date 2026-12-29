@@ -1,0 +1,14 @@
+services:
+  portainer:
+    image: ${PORTAINER_IMAGE:?Set PORTAINER_IMAGE to a verified version and digest}
+    container_name: portainer
+    restart: unless-stopped
+    runtime: guamp
+    ports:
+      - "${PORTAINER_BIND:-9000}:9000"
+    volumes:
+      - ${DOCKER_SOCKET:?Set DOCKER_SOCKET to the private GUAMP Docker socket}:/var/run/docker.sock
+      - portainer-data:/data
+
+volumes:
+  portainer-data:

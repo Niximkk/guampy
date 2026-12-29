@@ -1,0 +1,8 @@
+services:
+  snowflake:
+    image: ${SNOWFLAKE_IMAGE:?Set SNOWFLAKE_IMAGE to a verified version and digest}
+    container_name: snowflake
+    restart: unless-stopped
+    network_mode: host
+    runtime: guamp
+    command: ["-capacity", "10"]

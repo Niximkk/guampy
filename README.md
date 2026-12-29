@@ -18,7 +18,9 @@ The runtime uses Docker Engine (Moby), containerd, and runc with Android-specifi
 - Portainer compatibility (optional; Portainer HTTP has no transport encryption).
 - Android `AID_INET` / supplementary GID 3003 compatibility for non-root socket users.
 - SELinux remained Enforcing during validation.
-- Cold boot on the original device reached SSH and Portainer before the first screen unlock.
+- Services recovered automatically after a controlled cold boot. The device
+  was manually unlocked to enable ADB, so startup before first unlock was not
+  established.
 
 These are device-specific results, not a compatibility promise for arbitrary Android phones. Root access and a compatible kernel are required. Portainer and application containers are optional. Real transitions across networks, prolonged stability, SFTP, mDNS, and power-on from charger mode are not claimed as complete.
 
@@ -60,12 +62,18 @@ go -C networking/guamp-netd vet ./...
 ./scripts/build-guamp-netd.sh
 ```
 
-The build writes an ARM64 Linux binary under `build/`; it does not install anything on a phone. Runtime and kernel patches require their exact upstream source revisions listed in `docs/UPSTREAM.md`.
+The build writes an ARM64 Linux binary under `build/`; it does not install anything on a phone. Runtime and kernel patches require their exact upstream source revisions listed in `docs/UPSTREAM.md`. The kernel build helper applies its patch idempotently and checks the source commit.
 
 ## Build and deployment guides
 
-- [Build prerequisites, pinned sources, and kernel procedure](docs/BUILDING.md)
-- [Deployment, upgrade, and rollback](docs/DEPLOYMENT.md)
+- [Build prerequisites and verified kernel procedure](BUILDING.md)
+- [Architecture and runtime details](docs/ARCHITECTURE.md)
+- [Compatibility and vendor modules](docs/COMPATIBILITY.md)
+- [Installation status](docs/INSTALLATION.md)
+- [Recovery notes](docs/RECOVERY.md)
+- [Reproducibility blockers](docs/reproducibility/BLOCKERS.md)
+- [Component reproducibility matrix](docs/reproducibility/MATRIX.md)
+- [Deployment notes](docs/DEPLOYMENT.md)
 - [TCP/UDP publishing](networking/guamp-netd/PORT_PUBLISHING.md)
 - [Known limits and troubleshooting](docs/LIMITATIONS.md)
 - [Licenses and attribution](NOTICE)

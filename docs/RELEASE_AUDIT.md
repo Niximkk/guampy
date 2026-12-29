@@ -1,37 +1,61 @@
 # Release preparation audit
 
-This directory is a sanitized source export prepared from the original workspace; that workspace was read only. The target device was not changed. The new repository does not import nested `.git` directories or original Git history, because the source worktrees include uncommitted edits and generated build artifacts. Upstream provenance is recorded by exact commit IDs in `UPSTREAM.md`; no commits have been invented in this export.
+This is a source and documentation review. It is not an approval to publish
+or install anything. No device command, reboot, flash, or remote Git operation
+was performed during this review.
 
-## Included
+## Repository contents
 
-- Complete `guamp-netd` Go source and its tests, including local unpublished TCP/UDP and uplink changes.
-- Magisk, SSH, cgroup, diagnostic, and deployment source scripts; Dropbear compatibility patches and build script.
-- A captured ARM64 kernel config with local machine paths removed, plus the local NFS callback patch.
-- Moby, containerd, and runc changes as patches against recorded upstream commits.
-- Pi-hole and Tailscale Compose templates with secret placeholders.
+The repository contains Guampy source, patches against pinned upstream trees,
+scripts, sanitized configuration templates, examples, documentation, and
+upstream notices. It does not include complete third-party source trees,
+firmware, compiled runtime binaries, boot images, modules, private signing
+keys, host keys, password verifiers, volumes, container databases, or
+Tailscale state. Vendor firmware and private trust certificates remain
+operator-supplied inputs.
 
-## Excluded
+The existing visual assets and project identity were left unchanged.
 
-- Kernel, Android vendor, Moby, containerd, runc, and toolchain source trees as full copies; upstream patches and revision pins are used instead.
-- Toolchain archives, NDK, Go distributions, Magisk APK, compiled binaries, object files, modules, boot images, and build outputs.
-- SSH binaries, host/private keys, password verifier data, Portainer/Tailscale state, container images, databases, volumes, logs, and Android backups.
-- `.bak`, `.pre-*`, ZIP, Zone.Identifier, and generated files.
-- Original Git metadata and history. The source contained uncommitted changes; this export does not represent those changes as an existing commit.
+## Security and artifact review
 
-## Security scan
+The working tree, including tracked changes and non-ignored untracked files,
+was reviewed for private-key blocks, common GitHub/cloud token forms,
+Tailscale auth-key patterns, device serials, private tailnet peer addresses,
+user-specific LAN subnets, backup paths, and large binary/firmware artifacts.
+No matches or such artifacts were found. A dedicated `gitleaks` or
+`trufflehog` executable was not available, so this is a pattern-based review,
+not a substitute for a dedicated secret scanner. Before publication, scan the
+exact commit set and Git index with the organization's chosen secret scanner.
 
-A content scan checked for private-key headers, common GitHub token forms, JWT-like strings, device-specific network address, absolute developer-machine paths, device backup names, and forbidden artifact extensions. No credential material or private key content was found in the staged files. File-name matches for `password.pbkdf2` refer only to code paths and ignore rules; no verifier file is present. Example addresses use documentation-safe or generic fixtures. The staged source has no Git history, so there is no historical commit database in this copy to scan.
+Generic RFC documentation networks and synthetic test addresses may appear in
+examples and tests. Do not replace them with installation-specific values.
 
-Before any push, rerun a secret scanner against the actual Git index and all commits that will be pushed. Do not add files from the original workspace wholesale.
+## Licensing and provenance
 
-## Validation performed
+The root Apache-2.0 license, GPL license texts for applicable kernel/Magisk
+patches, `NOTICE`, upstream revision table, and vendor-source restrictions are
+present. Patch files retain upstream context and are not relicensed by the
+repository. The notice is a provenance summary; file-level upstream licenses
+still govern source or binary redistribution. No full vendor source or
+proprietary firmware is included.
 
-- `go test -count=1 ./...` — passed for `networking/guamp-netd`.
-- `go test -race -count=1 ./...` — passed for `networking/guamp-netd`.
-- `go vet ./...` — passed for `networking/guamp-netd`.
-- `build-guamp-netd.sh` — produced a statically linked Linux ARM64 binary; the binary was then removed from the source export.
-- Shell `sh -n` checks, plus Bash syntax check for the Dropbear builder — passed.
-- Kernel, Moby, containerd, and runc patches — `git apply --check` passed against their recorded commits.
-- Compose YAML parsing and local documentation link checks passed. Docker Compose CLI validation was unavailable because Docker is not installed in this environment. Final staged diff checks and repository-size review passed for this export.
+## Validation and limits
 
-All tests ran in the current build environment; this is not a device integration test. The Go tests required an approved execution outside the default sandbox because they open local sockets.
+- Bash syntax checks passed for repository shell scripts.
+- `git diff --check` passed.
+- Selected config and patch hashes in
+  `docs/reproducibility/REPOSITORY-ARTIFACTS.sha256` verified.
+- The public build scripts previously compiled the runtime, kernel, all 51
+  modules, Magisk native targets, and local overlay/boot artifacts. No full
+  builds were repeated for this review.
+- Existing device validation demonstrated automatic recovery after cold boot
+  only after the user manually unlocked the phone to enable ADB. Startup
+  before first unlock remains unproven.
+- External tailnet peer access, real exit-node traffic, and subnet routing on
+  the destination WLAN remain unvalidated.
+- The kernel clean build has matching exports and symbol names but retains
+  documented metadata/output hash differences; this is not a bit-for-bit
+  reproducibility claim.
+
+See `docs/reproducibility/MATRIX.md` for component status and concrete
+blockers. A publication review must be repeated against the final commits.
