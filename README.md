@@ -1,92 +1,179 @@
-# Guampy
+<p align="center">
+  <img src="assets/branding/banner.svg" alt="Guampy" width="720" />
+</p>
 
-**Native Docker infrastructure for Android devices.**
+<p align="center"><strong>Native Docker infrastructure for Android devices.</strong></p>
 
-Guampy assembles a native Linux container host on rooted Android hardware. The first validated target is the Motorola Moto G9 Play (`guamp`), Android 11, ARM64. The project name honors that original device codename; future device support is intended, but each device needs its own validation and may require kernel or vendor adaptations.
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Android%2011-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android 11" />
+  <img src="https://img.shields.io/badge/architecture-ARM64-30363d?style=flat-square" alt="Architecture: ARM64" />
+  <img src="https://img.shields.io/badge/kernel-4.19.157--perf%2B-30363d?style=flat-square&logo=linux&logoColor=white" alt="Kernel: 4.19.157-perf+" />
+  <img src="https://img.shields.io/badge/status-device--validated-1f883d?style=flat-square" alt="Status: validated on one device profile" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-30363d?style=flat-square" alt="License: Apache-2.0" /></a>
+</p>
 
-The runtime uses Docker Engine (Moby), containerd, and runc with Android-specific compatibility patches, a custom kernel configuration, Magisk boot integration, and `guamp-netd` for VETH, routing, NAT, and dynamic TCP/UDP listeners. The system runs Linux processes directly on Android. It does not use Termux, PRoot, or a virtual machine.
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#key-features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#technology-stack">Technology</a> ·
+  <a href="#compatibility-and-requirements">Compatibility</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="#validation-status">Validation</a> ·
+  <a href="#documentation">Docs</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="#license-and-acknowledgments">License</a>
+</p>
 
-## Implemented and validated
+<p align="center">
+  <a href="BUILDING.md">Build guide</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/COMPATIBILITY.md">Compatibility</a> ·
+  <a href="docs/reproducibility/MATRIX.md">Reproducibility matrix</a> ·
+  <a href="docs/LIMITATIONS.md">Known limitations</a>
+</p>
 
-- Native ARM64 Docker Engine execution and OCI containers.
-- Custom Linux kernel integration for the Android device.
-- Isolated network and mount namespaces, with cgroups and resource limits.
+## Overview
+
+Guampy runs a native Linux container stack on rooted Android hardware. It uses the Android device's Linux kernel and integrates Docker Engine (Moby), containerd, the `runc-guamp` OCI runtime, and `guamp-netd` for namespace-aware networking and port publication.
+
+The validated reference profile is one Motorola Moto G9 Play (`guamp`) running Android 11 on ARM64. Guampy is a device-specific infrastructure project, not a general Android compatibility layer.
+
+### How Guampy differs
+
+Guampy runs Linux processes directly on Android's host kernel and integrates with Android boot, namespaces, cgroups, and networking. Termux provides an Android terminal and user-space environment; PRoot-based setups emulate parts of a Linux filesystem and process view in user space; virtual machines run a guest operating system behind a virtualization boundary. Guampy instead provides a native container host and requires root plus compatible device-specific kernel and vendor support. This describes the architecture, not a performance comparison.
+
+## Key features
+
+- Docker Engine, containerd, and `runc-guamp` integrated with Android-specific kernel and runtime adaptations.
+- Magisk-managed startup and service recovery, with isolated runtime namespaces.
 - Persistent OverlayFS-backed container storage.
-- TCP and UDP publishing bound to changing network interface addresses.
-- Hardware validation of WLAN IPv4 address reconciliation for tested services:
-  ICMP, TCP reachability, Portainer HTTP, Pi-hole Web, and Pi-hole DNS A/AAAA
-  record resolution (2026-12-29).
-- Magisk boot integration and automatic service recovery.
-- Native SSH access through Dropbear.
-- Portainer compatibility (optional; Portainer HTTP has no transport encryption).
-- Android `AID_INET` / supplementary GID 3003 compatibility for non-root socket users.
-- SELinux remained Enforcing during validation.
-- Services recovered automatically after a controlled cold boot. The device
-  was manually unlocked to enable ADB, so startup before first unlock was not
-  established.
-
-These are device-specific results, not a compatibility promise for arbitrary Android phones. Root access and a compatible kernel are required. Portainer and application containers are optional. Switching between WLAN networks, prolonged stability, SSH authentication, DNS transport over IPv6, external tailnet peer access, exit-node forwarding, subnet routing, SFTP, mDNS, and power-on from charger mode are not claimed as complete.
+- `guamp-netd` TCP/UDP publication on WLAN and loopback, with optional Tailscale interface integration.
+- Automatic Docker port publication that respects explicitly configured bind addresses.
+- Explicit configuration for publishing native Android host services.
+- Optional Tailscale route reconciliation, including automatic WLAN subnet discovery or an explicit manual route list.
+- Android `AID_INET` (GID 3003) support for affected non-root socket users, while SELinux remains Enforcing.
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-  A[Android 11 ARM64 host] --> B[Linux kernel with Guampy config]
-  B --> C[Magisk boot supervisor]
-  C --> D[containerd]
-  C --> E[Docker Engine / Moby]
-  E --> F[runc OCI runtime]
-  F --> G[Containers with mount and network namespaces]
-  G --> H[OverlayFS persistent data]
-  E --> I[guamp-netd]
-  I --> J[VETH, routing and NAT]
-  I --> K[TCP / UDP interface listeners]
-  C --> L[Dropbear SSH]
+flowchart TB
+  subgraph Android["Android 11 ARM64 host"]
+    Kernel["Device kernel with Guampy configuration"]
+    Magisk["Magisk service supervisors"]
+    Netd["guamp-netd"]
+    Dropbear["Native Dropbear SSH"]
+    WLAN["WLAN and loopback interfaces"]
+    Kernel --> Magisk
+    Magisk --> Netd
+    Magisk --> Dropbear
+    Netd --> WLAN
+  end
+
+  subgraph Runtime["Isolated Docker runtime namespaces"]
+    Engine["Docker Engine / Moby"]
+    Containerd["containerd"]
+    Runc["runc-guamp"]
+    Containers["Containers and their namespaces"]
+    Engine --> Containerd --> Runc --> Containers
+  end
+
+  Magisk --> Engine
+  Engine <-->|"Docker API and events"| Netd
+  Netd -->|"Explicit host-service publication"| Dropbear
+
+  subgraph Tailnet["Optional Tailscale network namespace"]
+    Tailscaled["Tailscale"]
+    Tailscale0["tailscale0"]
+    Tailscaled --> Tailscale0
+  end
+  Netd -.->|"Optional namespace-aware publication"| Tailscale0
 ```
 
-## Requirements
+Tailscale is optional. Without it, Docker and WLAN/loopback publication continue to operate. The Android host-service path is configured explicitly; native services are not published automatically.
 
-- Rooted Motorola Moto G9 Play (`guamp`) with Android 11 and ARM64 for the validated device profile.
-- A kernel built for that device with the options in `kernel/configs/guamp-arm64.config`, plus device vendor modules and compatible boot integration.
-- Magisk and a writable persistent data location.
-- Linux build host, Git, Go, C toolchain, make, patch, and the pinned Android NDK for Dropbear.
-- For other devices: identify the kernel source/revision, device tree, vendor modules, SELinux policy, cgroup layout, and boot integration independently.
+## Technology stack
 
-No universal kernel image or one-click installer is provided here.
+### Core
 
-## Quick start: network daemon tests and build
+<p>
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=111111" alt="Linux" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go" />
+  <img src="https://img.shields.io/badge/C-A8B9CC?style=flat-square&logo=c&logoColor=111111" alt="C" />
+  <img src="https://img.shields.io/badge/LLVM%20%2F%20Clang-262D3A?style=flat-square&logo=llvm&logoColor=white" alt="LLVM and Clang" />
+  <img src="https://img.shields.io/badge/Magisk-00AF9C?style=flat-square&logo=magisk&logoColor=white" alt="Magisk" />
+  <img src="https://img.shields.io/badge/containerd-575757?style=flat-square&logo=containerd&logoColor=white" alt="containerd" />
+  <img src="https://img.shields.io/badge/runc-30363d?style=flat-square" alt="runc" />
+  <img src="https://img.shields.io/badge/Shell-30363d?style=flat-square&logo=gnubash&logoColor=white" alt="Shell" />
+</p>
 
-From the repository root:
+### Optional integrations
+
+<p>
+  <img src="https://img.shields.io/badge/Tailscale-242424?style=flat-square&logo=tailscale&logoColor=white" alt="Tailscale" />
+  <img src="https://img.shields.io/badge/Pi--hole-96060C?style=flat-square&logo=pihole&logoColor=white" alt="Pi-hole" />
+  <img src="https://img.shields.io/badge/Portainer-13BEF9?style=flat-square&logo=portainer&logoColor=white" alt="Portainer" />
+</p>
+
+These badges use the projects' Simple Icons through Shields.io. `runc` is shown as a text badge because a distinct official runc logo is not used here.
+
+## Compatibility and requirements
+
+- Validated device profile: Motorola Moto G9 Play (`guamp`), Android 11, ARM64, kernel release `4.19.157-perf+`.
+- Root access, a compatible kernel configuration, matching vendor modules and firmware, device-appropriate SELinux policy, cgroup layout, and boot integration are required.
+- Other Android devices are not currently validated and may require separate kernel, vendor, SELinux, and boot work.
+- Portainer is optional. Its HTTP endpoint is unencrypted; restrict it to a trusted network or use a separately configured TLS proxy.
+
+There is no universal kernel image or one-click installer. Firmware, boot images, private trust inputs, credentials, and Tailscale state are not included.
+
+## Getting started
+
+Start with the [installation workflow](docs/INSTALLATION.md) and [compatibility notes](docs/COMPATIBILITY.md). Confirm the exact device and firmware inputs before preparing artifacts. The workflow is host-side until an operator deliberately follows device-specific installation steps; review the [recovery notes](docs/RECOVERY.md) first.
+
+Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole and Tailscale require user-supplied configuration. Do not commit credentials or device state.
+
+## Build from source
+
+The [build guide](BUILDING.md) documents the pinned inputs and the full order for preparing sources, building the kernel and modules, signing modules, building runtime components, and staging host-side artifacts. The scripts do not flash or install artifacts on a device.
+
+For a quick host-only `guamp-netd` check and build from the repository root:
 
 ```sh
 go -C networking/guamp-netd test -count=1 ./...
-go -C networking/guamp-netd test -race -count=1 ./...
-go -C networking/guamp-netd vet ./...
 ./scripts/build-guamp-netd.sh
 ```
 
-The build writes an ARM64 Linux binary under `build/`; it does not install anything on a phone. Runtime and kernel patches require their exact upstream source revisions listed in `docs/UPSTREAM.md`. The kernel build helper applies its patch idempotently and checks the source commit.
+The full kernel and runtime procedures have additional toolchain and device-profile requirements; follow `BUILDING.md` rather than treating this short command as a complete installation.
 
-## Build and deployment guides
+## Validation status
 
-- [Build prerequisites and verified kernel procedure](BUILDING.md)
-- [Architecture and runtime details](docs/ARCHITECTURE.md)
+The current evidence is specific to the reference device profile. The installed implementation recovered services after a controlled cold boot, but the device was manually unlocked to enable ADB; startup before first unlock is unproven.
+
+On 2026-12-29, a WLAN IPv4 address change made in Android Settings was validated without manually restarting services: ICMP had 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP 200; and Pi-hole DNS resolved A and AAAA records.
+
+This test does not establish SSH authentication, removal of listeners bound to the previous address, DNS transport over IPv6, external Tailscale peer access, exit-node forwarding, or subnet routing. Switching between different WLAN networks and prolonged stability also remain unvalidated. See the [validation matrix](docs/reproducibility/MATRIX.md) and [known limitations](docs/LIMITATIONS.md).
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Build prerequisites and procedure](BUILDING.md)
 - [Compatibility and vendor modules](docs/COMPATIBILITY.md)
-- [Installation status](docs/INSTALLATION.md)
-- [Recovery notes](docs/RECOVERY.md)
-- [Reproducibility blockers](docs/reproducibility/BLOCKERS.md)
-- [Component reproducibility matrix](docs/reproducibility/MATRIX.md)
-- [Deployment notes](docs/DEPLOYMENT.md)
-- [TCP/UDP publishing](networking/guamp-netd/PORT_PUBLISHING.md)
-- [Known limits and troubleshooting](docs/LIMITATIONS.md)
-- [Licenses and attribution](NOTICE)
+- [Installation workflow](docs/INSTALLATION.md)
+- [Deployment and operational notes](docs/DEPLOYMENT.md)
+- [TCP/UDP and Tailscale publication](networking/guamp-netd/PORT_PUBLISHING.md)
+- [Reproducibility matrix](docs/reproducibility/MATRIX.md)
+- [Recovery](docs/RECOVERY.md)
+- [Known limitations and troubleshooting](docs/LIMITATIONS.md)
+- [Upstream sources and attribution](docs/UPSTREAM.md)
+- [Licensing and notices](NOTICE)
 
-The included Magisk and SSH scripts are reference integration from the first device. Review each script and paths before deployment. Do not run setup scripts against a working device without a maintenance plan and backups.
+## Contributing
 
-## Example applications
+Issues and focused patches are welcome. Include the device profile and sanitized diagnostics when reporting a problem; remove private addresses, serials, credentials, keys, tokens, and container data. Keep source changes tied to the pinned upstream revisions and preserve file-level license notices. See [`AGENTS.md`](AGENTS.md) for repository-specific development and safety guidance.
 
-Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole and Tailscale require user-supplied configuration. No credentials or Tailscale state are included. Portainer is optional, and its HTTP endpoint must only be exposed on a trusted network or protected by a separate TLS reverse proxy.
+## License and acknowledgments
 
-## Compatibility names
-
-`guamp` remains the Moto G9 Play codename. `guamp-netd`, `runc-guamp`, and Docker labels under `net.guamp.*` are retained for compatibility. The public project name is Guampy; those internal names are not aliases for a universal Android API.
+The repository's original Guampy code is licensed under [Apache-2.0](LICENSE). Upstream-derived patches and third-party components retain their applicable licenses and notices; review [`NOTICE`](NOTICE) and [`docs/UPSTREAM.md`](docs/UPSTREAM.md) before redistributing combined artifacts. Guampy builds on Android, Linux, Moby/Docker, containerd, runc, Magisk, Go, LLVM/Clang, and the Motorola and Qualcomm sources listed in the upstream documentation.
