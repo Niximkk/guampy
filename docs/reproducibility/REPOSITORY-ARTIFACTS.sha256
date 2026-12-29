@@ -1,0 +1,6 @@
+3f5838dfe15bee2c3ebb6fee5ad69e94e361d4734a45f6d94676e963d1facfb7  kernel/configs/guamp-arm64.config
+b0c921f371a1a70c01234bc4d70d7987cade68bb23d2e6ee4dddb37b6870e3ce  kernel/patches/0001-nfs-readpage-callback-type.patch
+d21ff0313159c899fcb25fc825495204e7f05cd08a05745c64d9860f29985273  runtime/docker/patches/0001-android-runtime-compat.patch
+6470a6ad16f1cb6aee2e7a01c2dc7b24b851092134de619b93b02b9bc27cfbcf  runtime/containerd/patches/0001-android-runtime-compat.patch
+fb4739ae230e01069d35cc68f3c184442b9c734932c69fd1a154e2b9bec3a5bf  runtime/runc/patches/0001-android-runtime-compat.patch
+8b0e067fe3dfa14025ea1c64daaa120cdba27a5c7e7cb88825eea943ab3e8659  deploy/magisk/patches/0001-guamp-magisk-boot-compat.patch

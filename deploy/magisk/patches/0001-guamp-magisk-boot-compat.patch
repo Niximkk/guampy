@@ -1,0 +1,68 @@
+diff --git a/native/src/core/daemon.rs b/native/src/core/daemon.rs
+index 1ad3b5b..bad38e4 100644
+--- a/native/src/core/daemon.rs
++++ b/native/src/core/daemon.rs
+@@ -370,6 +370,15 @@ fn daemon_entry() {
+     if let Ok(mount_list) = tmp_path.open(OFlag::O_RDONLY | OFlag::O_CLOEXEC) {
+         BufReader::new(mount_list).for_each_line(|line| {
+             line.truncate(line.trim_end().len());
++
++            // GUAMP: retain replacement kernel module mounts.
++            if (line.starts_with("/vendor/lib/modules/")
++                && line.ends_with(".ko"))
++                || line == "/system/etc/vintf/compatibility_matrix.4.xml"
++            {
++                return true;
++            }
++
+             let item = Utf8CStr::from_string(line);
+             item.unmount().log_ok();
+             true
+diff --git a/native/src/init/rootdir.cpp b/native/src/init/rootdir.cpp
+index c3d1f02..b6c7c36 100644
+--- a/native/src/init/rootdir.cpp
++++ b/native/src/init/rootdir.cpp
+@@ -325,12 +325,12 @@ void MagiskInit::patch_ro_root() noexcept {
+     // Extract overlay archives
+     extract_files(false);
+ 
++    // GUAMP: populate overlay contexts before SELinux worker forks.
++    mount_overlay("/");
++
+     handle_sepolicy();
+     unlink("init-ld");
+ 
+-    // Mount rootdir
+-    mount_overlay("/");
+-
+     chdir("/");
+ }
+ 
+diff --git a/native/src/init/rootdir.rs b/native/src/init/rootdir.rs
+index 75cfab2..fbcf82f 100644
+--- a/native/src/init/rootdir.rs
++++ b/native/src/init/rootdir.rs
+@@ -100,7 +100,22 @@ impl MagiskInit {
+     pub(crate) fn restore_overlay_contexts(&self) {
+         self.overlay_con.iter().for_each(|attr| {
+             let OverlayAttr(path, con) = attr;
+-            path.set_secontext(con).log_ok();
++            // GUAMP: restore the original vendor module SELinux type.
++            if path.as_str().starts_with("/vendor/lib/modules/")
++                && path.as_str().ends_with(".ko")
++            {
++                debug!("GUAMP: restoring vendor module context [{}]", path);
++                path.set_secontext(
++                    cstr!("u:object_r:vendor_file:s0")
++                ).log_ok();
++            } else if path.as_str() == "/system/etc/vintf/compatibility_matrix.4.xml" {
++                debug!("GUAMP: restoring VINTF matrix context");
++                path.set_secontext(
++                    cstr!("u:object_r:system_file:s0")
++                ).log_ok();
++            } else {
++                path.set_secontext(con).log_ok();
++            }
+         })
+     }
+ }

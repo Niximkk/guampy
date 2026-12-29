@@ -8,6 +8,8 @@
 *.ko
 *.mod
 *.mod.c
+!go.mod
+!go.sum
 *.cmd
 Module.symvers
 modules.order
@@ -45,3 +47,22 @@ password.pbkdf2
 
 # Go local cache/vendor outputs
 vendor/
+
+# Device and service state that must never enter the public source tree
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.adbkey
+*.qcow2
+*.vmdk
+*.raw
+*.sparseimage
+*hostkey*
+*host_key*
+*tailscale.state
+*portainer*.db
+android-backup/
+partition-backups/
+container-data/
+volumes/

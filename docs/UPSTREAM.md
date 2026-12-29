@@ -5,14 +5,19 @@ The patches in this repository were exported from the local worktrees below. The
 | Component | Upstream | Revision | Tag / branch at export |
 |---|---|---|---|
 | Linux kernel | `MotorolaMobilityLLC/kernel-msm` | `e033be89f350fffc8e3d8fe1f18030c97cbf46a0` | `MMI-RPX31.Q2-58-17-7-5` |
+| Camera techpack | `MotorolaMobilityLLC/kernel-msm-techpack-camera` | `1a102bb84d559881cbb182ee2aed4ac1267ba8b0` | device vendor source |
+| Display techpack | `MotorolaMobilityLLC/kernel-msm-techpack-display` | `546e69c54aeaf1306ab5c307084d6b345b648c87` | device vendor source |
+| Video techpack | `MotorolaMobilityLLC/kernel-msm-techpack-video` | `45075fe28891953b493eeea4eacc6200bb6ff026` | device vendor source |
 | Moby / Docker Engine | `moby/moby` | `4c9b3b011ae4c30145a7b344c870bdda01b454e2` | `v27.5.1` |
+| Docker CLI | `docker/cli` | `9f9e4058019a37304dc6572ffcbb409d529b59d8` | `v27.5.1` |
+| Docker Compose | `docker/compose` | `ef1931c8de74c96a01f5b9541f893ba6ed0d7a19` | `v2.32.4` |
 | containerd | `containerd/containerd` | `bcc810d6b9066471b0b6fa75f557a15a1cbf31bb` | `v1.7.25` |
 | runc | `opencontainers/runc` | `6c52b3fc541fb26fe8c374d5f58112a0a5dbda66` | `v1.2.4` |
 | libseccomp (build dependency) | `seccomp/libseccomp` | `292a4aa` | `v2.5.6` |
 | Dropbear (SSH) | upstream release archive | `2026.95` | release archive SHA-256 `931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36` |
-| Magisk (device integration) | `topjohnwu/Magisk` | `ccb264f` | `v30.6` |
+| Magisk (device integration) | `topjohnwu/Magisk` | `ccb264f33aa245aba26a9b2508a54c40041eb46e` | `v30.6` |
 
-Moby, containerd, runc, and kernel patches under `runtime/` and `kernel/` were generated from uncommitted source changes in those exact worktrees. Patch application is not asserted here; run `git apply --check` against the pinned sources before building. The `runc-guamp` name was a local worktree/branch label for runc changes, not a distinct upstream repository.
+Moby, containerd, runc, kernel, and Magisk patches were exported from uncommitted source changes in those exact worktrees. Run `git apply --check` against pinned clean sources before building; `scripts/verify-pins.sh` covers Moby/containerd/runc after checking their revisions. The `runc-guamp` name was a local worktree/branch label for runc changes, not a distinct upstream repository.
 
 The Go network daemon is original project source, module path `guamp-netd`, and does not import third-party Go modules. Runtime patch dependencies are declared in the respective upstream `go.mod`/vendor trees. This repository does not contain those full upstream trees.
 
@@ -21,5 +26,37 @@ The Go network daemon is original project source, module path `guamp-netd`, and 
 - Kernel source is a Motorola Qualcomm Android kernel tree at the commit above. The source workspace contained an Android NDK r21e and Clang archive `clang-r383902b.tar.gz` (SHA-256 `43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce`).
 - Dropbear script targets Android API 30 / ARM64 using NDK r21e. The NDK archive in the source workspace had SHA-256 `ad7ce5467e18d40050dc51b8e7affc3e635c85bd8c59be62de32352328ed467e`.
 - Go 1.22.11 Linux amd64 archive observed in the source workspace had SHA-256 `0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991`.
+- The installed `guamp-netd` build metadata reports Go 1.26.4. Its official Linux amd64 archive SHA-256 is recorded in `docs/reproducibility/CHECKSUMS.sha256`; this is a separate toolchain from the one observed for Moby, containerd, and runc.
+- The runc static cross-compiler wrapper called Zig 0.13.0 and targeted `aarch64-linux-musl`. No original Zig package/archive checksum was preserved; set `GUAMP_RUNC_CC` explicitly and record the toolchain supplied to a build.
 
 These checksums record observed local inputs; the archives themselves are excluded. Obtain toolchains from their official distributors and verify checksums independently before use. The kernel build's full environment, vendor source availability, and module signing inputs are not fully reconstructible from this repository alone.
+
+
+## Additional vendor inputs
+
+The local source workspace contained Motorola kernel modules at `ae8541f625f0bde0293c7130366f4f805954a4e0` and Qualcomm WLAN/audio trees at the revisions in `manifests/versions.tsv`. These component pins do not constitute a complete Android source manifest: the aggregate tree revision and exact acquisition URLs were not recorded. Review each component's license and official source availability before obtaining or redistributing it.
+
+## Source and archive locations
+
+These are the repositories configured in the inspected source worktrees or the project's established official distribution sites. Check out the immutable commits above, not default branches.
+
+| Input | Location |
+|---|---|
+| Motorola kernel | [MotorolaMobilityLLC/kernel-msm](https://github.com/MotorolaMobilityLLC/kernel-msm) |
+| Docker CLI | [docker/cli](https://github.com/docker/cli) |
+| Docker Compose | [docker/compose](https://github.com/docker/compose) |
+| Motorola camera techpack | [MotorolaMobilityLLC/kernel-msm-techpack-camera](https://github.com/MotorolaMobilityLLC/kernel-msm-techpack-camera) |
+| Motorola display techpack | [MotorolaMobilityLLC/kernel-msm-techpack-display](https://github.com/MotorolaMobilityLLC/kernel-msm-techpack-display) |
+| Motorola video techpack | [MotorolaMobilityLLC/kernel-msm-techpack-video](https://github.com/MotorolaMobilityLLC/kernel-msm-techpack-video) |
+| Motorola kernel modules | [MotorolaMobilityLLC/motorola-kernel-modules](https://github.com/MotorolaMobilityLLC/motorola-kernel-modules) |
+| Qualcomm WLAN driver | [MotorolaMobilityLLC/vendor-qcom-opensource-wlan-qcacld-3.0](https://github.com/MotorolaMobilityLLC/vendor-qcom-opensource-wlan-qcacld-3.0) |
+| Qualcomm WLAN fw-api | [MotorolaMobilityLLC/vendor-qcom-opensource-wlan-fw-api](https://github.com/MotorolaMobilityLLC/vendor-qcom-opensource-wlan-fw-api) |
+| Qualcomm WLAN common | [MotorolaMobilityLLC/vendor-qcom-opensource-wlan-qca-wifi-host-cmn](https://github.com/MotorolaMobilityLLC/vendor-qcom-opensource-wlan-qca-wifi-host-cmn) |
+| Qualcomm audio kernel | [MotorolaMobilityLLC/vendor-qcom-opensource-audio-kernel](https://github.com/MotorolaMobilityLLC/vendor-qcom-opensource-audio-kernel) |
+| Magisk | [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) |
+| Android NDK downloads | [Android NDK r21e archive](https://dl.google.com/android/repository/android-ndk-r21e-linux-x86_64.zip) |
+| Go | [Go 1.22.11 Linux amd64 archive](https://go.dev/dl/go1.22.11.linux-amd64.tar.gz) |
+| Go for `guamp-netd` | [Go 1.26.4 Linux amd64 archive](https://go.dev/dl/go1.26.4.linux-amd64.tar.gz) |
+| Dropbear | [Dropbear releases](https://matt.ucc.asn.au/dropbear/releases/) |
+
+The local Clang archive's SHA-256 is recorded, but its exact original download URL was not captured. Google's AOSP Gitiles contains the `clang-r383902b` prebuilt directory on Android 11 branches; use that official source and verify the archive hash before accepting it. The exact Android vendor tree manifest and firmware source also remain unresolved; do not infer them from these component repository links.

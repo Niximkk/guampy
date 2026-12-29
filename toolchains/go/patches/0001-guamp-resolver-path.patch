@@ -1,0 +1,29 @@
+--- a/src/net/dnsclient_unix.go
++++ b/src/net/dnsclient_unix.go
+@@ -377,7 +377,7 @@
+ var resolvConf resolverConfig
+ 
+ func getSystemDNSConfig() *dnsConfig {
+-	resolvConf.tryUpdate("/etc/resolv.conf")
++	resolvConf.tryUpdate("/data/adb/homeserver/config/resolv.conf")
+ 	return resolvConf.dnsConfig.Load()
+ }
+ 
+@@ -385,7 +385,7 @@
+ func (conf *resolverConfig) init() {
+ 	// Set dnsConfig and lastChecked so we don't parse
+ 	// resolv.conf twice the first time.
+-	conf.dnsConfig.Store(dnsReadConfig("/etc/resolv.conf"))
++	conf.dnsConfig.Store(dnsReadConfig("/data/adb/homeserver/config/resolv.conf"))
+ 	conf.lastChecked = time.Now()
+ 
+ 	// Prepare ch so that only one update of resolverConfig may
+@@ -395,7 +395,7 @@
+ 
+ // tryUpdate tries to update conf with the named resolv.conf file.
+ // The name variable only exists for testing. It is otherwise always
+-// "/etc/resolv.conf".
++// "/data/adb/homeserver/config/resolv.conf".
+ func (conf *resolverConfig) tryUpdate(name string) {
+ 	conf.initOnce.Do(conf.init)
+ 
