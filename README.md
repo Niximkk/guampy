@@ -172,7 +172,7 @@ This test does not establish SSH authentication, removal of listeners bound to t
 
 ## Contributing
 
-Issues and focused patches are welcome. Include the device profile and sanitized diagnostics when reporting a problem; remove private addresses, serials, credentials, keys, tokens, and container data. Keep source changes tied to the pinned upstream revisions and preserve file-level license notices. See [`AGENTS.md`](AGENTS.md) for repository-specific development and safety guidance.
+Read the [contribution guide](CONTRIBUTING.md) before proposing changes. Community standards, vulnerability reporting, and user support are covered by the [Code of Conduct](CODE_OF_CONDUCT.md), [security policy](SECURITY.md), and [support guide](SUPPORT.md). See [`AGENTS.md`](AGENTS.md) for repository-specific coding-agent instructions.
 
 ## License and acknowledgments
 

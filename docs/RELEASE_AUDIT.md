@@ -63,4 +63,5 @@ proprietary firmware is included.
   reproducibility claim.
 
 See `docs/reproducibility/MATRIX.md` for component status and concrete
-blockers. A publication review must be repeated against the final commits.
+blockers. Repeat this source/artifact review against the exact commit set for
+each future publication.

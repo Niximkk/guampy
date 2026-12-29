@@ -19,7 +19,7 @@ state are intentionally absent.
 | Docker CLI | Device reports Docker CLI 27.5.1, GitCommit `9f9e405`; tag resolves to full source commit `9f9e4058019a37304dc6572ffcbb409d529b59d8`. The local Docker static archive matches the official aarch64 release URL/hash, and its extracted `docker` binary SHA-256 `3e2d3307e386e59268ab1b17c195f5f224b7c616f06c553d22c0d10f90e5e618` matches the device. A checksum-verified fetch script now reproduces it without compiling. |
 | Compose CLI | Device reports Compose v2.32.4, Go 1.22.10, Docker CLI dependency v27.4.0; source tag resolves to `ef1931c8de74c96a01f5b9541f893ba6ed0d7a19`. Official Linux aarch64 release asset, device extraction, and preserved backup all hash to `0c4591cf3b1ed039adcd803dbbeddf757375fc08c11245b0154135f838495a2f`. A checksum-verified fetch script now reproduces it. |
 | Magisk | The three tracked changes in the v30.6 source tree exactly reverse-apply from the public patch. Recursive clean acquisition, patch, and native build scripts are present; ARM64 Magisk, magiskinit, magiskboot, and magiskpolicy targets compiled successfully using ONDK r29.3. Its archive checksum was not recovered. |
-| SELinux and boot | The functional device was observed with SELinux Enforcing and persistent automatic service recovery after reboot. The user unlocked the device to enable ADB, so pre-unlock startup is not proven. No reboot, flash, or device write was performed in this stage. |
+| SELinux and boot | The functional device was observed with SELinux Enforcing and persistent automatic service recovery after reboot. The user unlocked the device to enable ADB, so pre-unlock startup is not proven. The recovered build investigation did not reboot, flash, or write to the device. |
 
 ## Kernel, vendor modules, and boot inputs
 
@@ -56,7 +56,7 @@ authorized test. External peer access, real exit-node traffic, and subnet
 routing on the intended WLAN remain pending. They do not block local source
 and build reproduction.
 
-No device mutation, reboot, flash, git push, or public-source acquisition from
-private history occurred during this stage. Keep firmware images, device
+The recovered build investigation did not modify or reboot the device, flash
+it, or publish private-history sources. Keep firmware images, device
 backups, generated artifacts, private keys, credentials and Tailscale state
 outside the public repository.

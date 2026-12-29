@@ -48,7 +48,7 @@ Dropbear listener targets Android loopback, so it does not depend on WLAN or a
 container address.
 
 Tailscale runs in its own container network namespace when configured as a
-provider. The integration is optional; without Tailscale the other GUAMP
+provider. The integration is optional; without Tailscale the other configured
 interfaces continue to work. `tailscale_routes` supports automatic WLAN-prefix
 discovery and manual route lists. Route reconciliation retains exit-node
 advertisement and removes stale automatic prefixes. Route approval is still a

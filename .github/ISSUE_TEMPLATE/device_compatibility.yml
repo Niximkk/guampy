@@ -1,0 +1,90 @@
+name: Device compatibility report
+description: Report tested behavior on an Android device profile.
+title: "[Device]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This form records a contributor-reported configuration. It does not
+        establish official Guampy compatibility; that status requires
+        maintainer review and documented validation. Remove serials, IMEI,
+        private addresses, credentials, and other identifying data.
+  - type: input
+    id: manufacturer_model
+    attributes:
+      label: Manufacturer and device model
+      placeholder: Motorola Moto G9 Play
+    validations:
+      required: true
+  - type: input
+    id: device_codename
+    attributes:
+      label: Device codename
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version and API level
+    validations:
+      required: true
+  - type: input
+    id: architecture
+    attributes:
+      label: CPU architecture and ABI
+      placeholder: ARM64 / arm64-v8a
+    validations:
+      required: true
+  - type: input
+    id: kernel
+    attributes:
+      label: Kernel version
+      placeholder: Include the full release string from uname -r
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware build
+      description: Share a sanitized build identifier only; do not attach firmware or proprietary images.
+    validations:
+      required: true
+  - type: input
+    id: root
+    attributes:
+      label: Root solution and version
+    validations:
+      required: true
+  - type: dropdown
+    id: selinux
+    attributes:
+      label: SELinux mode during validation
+      options:
+        - Enforcing
+        - Permissive
+        - Disabled
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: cgroups
+    attributes:
+      label: Cgroup layout
+      description: Report v1/v2, relevant controllers, and sanitized mount layout.
+    validations:
+      required: true
+  - type: textarea
+    id: runtime
+    attributes:
+      label: Runtime validation performed
+      description: List exact Guampy revision, components exercised, commands, results, and date. Separate observed results from assumptions.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized diagnostic logs
+      description: Remove serials, IMEI, addresses, credentials, keys, tokens, and container data.
+      render: shell
+    validations:
+      required: false

@@ -12,7 +12,7 @@ publication for its web and DNS ports.
 
 The Tailscale example is an optional provider in its own network namespace. It
 requires `/dev/net/tun`, network capabilities, persistent state, and GID 3003.
-GUAMP can reconcile automatically discovered WLAN subnet routes or use a
+`guamp-netd` can reconcile automatically discovered WLAN subnet routes or use a
 manual list from the private `guamp-netd` configuration. Exit-node advertisement
 is preserved by route reconciliation. New route approval remains a tailnet
 policy/admin action unless `autoApprovers` permits it.

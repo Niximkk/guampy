@@ -18,9 +18,9 @@ complete environment and command order in the root `BUILDING.md`.
 
 All 51 modules compiled and were signed with a matching clean kernel build
 key during local validation. Their signature algorithm and kernel `vermagic`
-were checked. They were not loaded on the device because this stage did not
-install or boot the newly built kernel. This validates compilation and module
-metadata, not every firmware/device integration path.
+were checked. They were not loaded on the device; the newly built kernel was
+not installed or booted. This validates compilation and module metadata, not
+every firmware/device integration path.
 
 ## Firmware and licensing boundary
 

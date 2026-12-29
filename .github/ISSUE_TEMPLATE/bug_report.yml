@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a reproducible defect in Guampy or its documentation.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Check the existing documentation and issues first. Do not include
+        credentials, private keys, device serials, private addresses, or
+        unsanitized logs. Suspected vulnerabilities belong in SECURITY.md,
+        not in a public issue.
+  - type: input
+    id: revision
+    attributes:
+      label: Guampy revision
+      description: Release tag or commit hash.
+      placeholder: v0.1.0-alpha.1 or a commit hash
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Installation or recovery
+        - Kernel or modules
+        - Docker runtime
+        - guamp-netd networking or publication
+        - Optional Tailscale integration
+        - Compose example
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include device profile and relevant software versions; redact identifying details.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest sequence that reproduces the issue.
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+      description: State what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics
+      description: Add only the relevant redacted output. Remove serials, addresses, keys, tokens, and container data.
+      render: shell
+    validations:
+      required: false

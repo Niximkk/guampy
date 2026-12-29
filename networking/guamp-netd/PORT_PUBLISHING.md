@@ -1,6 +1,6 @@
-# GUAMP port publication
+# Guampy port publication
 
-GUAMP publishes container ports through namespace-aware TCP and UDP proxies.
+`guamp-netd` publishes container ports through namespace-aware TCP and UDP proxies.
 The Docker socket is never published. All tailnet publication is owned by
 `guamp-netd`.
 
@@ -8,12 +8,12 @@ The Docker socket is never published. All tailnet publication is owned by
 
 The interface-label publisher resolves interface addresses on every
 reconciliation. `wlan0` and `lo` work without Tailscale. `tailscale0` is
-optional and becomes active when GUAMP finds a configured Tailscale namespace
+optional and becomes active when `guamp-netd` finds a configured Tailscale namespace
 provider or a native Tailscale interface in Android's network namespace. If
 Tailscale is absent, WLAN and loopback publication continue normally.
 
 Set `net.guamp.network-namespace: "tailscale0"` on a containerized Tailscale
-provider. GUAMP opens tailnet listeners in that provider's current network
+provider. `guamp-netd` opens tailnet listeners in that provider's current network
 namespace and closes them when the provider namespace is replaced or removed.
 Docker `ports` mappings with wildcard binds are published automatically on
 available configured interfaces. Explicit Docker bind addresses retain their
@@ -90,7 +90,7 @@ labels:
   net.guamp.publish.udp: "10.23.42.53:53:53"
 ```
 
-If a legacy private address is no longer assigned, GUAMP follows the current
+If a legacy private address is no longer assigned, `guamp-netd` follows the current
 private IPv4 address on `wlan0`; `preserve_loopback_bindings` can retain
 `127.0.0.1` and `::1`. Wildcard Docker mappings are limited to configured
 loopback and private WLAN addresses. WAN publication is disabled by default.

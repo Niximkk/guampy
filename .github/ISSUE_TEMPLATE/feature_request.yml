@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a focused improvement to Guampy.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Feature requests should fit Guampy's device-specific scope and explain
+        operational or compatibility consequences. Do not include secrets or
+        private device data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What task or limitation should this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior you would like and any alternatives considered.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Compatibility and security impact
+      description: Identify affected devices, interfaces, privileges, storage, or upstream components.
+    validations:
+      required: false

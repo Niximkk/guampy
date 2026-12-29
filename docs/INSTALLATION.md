@@ -26,7 +26,7 @@ For a new compatible Moto G9 Play installation:
    Enforcing. External peer, exit-node, and subnet-route tests remain separate
    network validations.
 
-The active device was not changed during this stage. Bootloader state,
-partition mapping, firmware bundle, and a tested restore path remain
-device-specific; see `docs/RECOVERY.md` and
+The active reference device is not modified by these host-side workflows.
+Bootloader state, partition mapping, firmware bundle, and a tested restore
+path remain device-specific; see `docs/RECOVERY.md` and
 `docs/reproducibility/BLOCKERS.md`.

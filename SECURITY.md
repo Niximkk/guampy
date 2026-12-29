@@ -1,0 +1,52 @@
+# Security policy
+
+## Project status and supported versions
+
+Guampy is experimental and currently has one validated device profile. There
+is no stable release or long-term security-support window. Reports affecting
+the current public pre-release or `main` are useful; compatibility or security
+behavior on other devices is not implied by the reference profile.
+
+## Reporting a vulnerability
+
+Check the repository's **Security** tab for GitHub Private Vulnerability
+Reporting. As of this policy's publication, private vulnerability reporting is
+not enabled for this repository. Do not post exploit details, credentials, or
+proof-of-concept material in a public issue or pull request.
+
+If the feature is enabled later, use GitHub's private advisory flow. Until a
+private route is available, open a public issue titled **Security disclosure
+request** with no technical details and ask maintainers to arrange a private
+disclosure path. Do not include affected files, impact, reproduction steps,
+logs, or secrets in that request. This project does not claim a dedicated
+security team or a response-time commitment.
+
+For GitHub platform vulnerabilities, use GitHub's own security reporting
+process rather than disclosing them as Guampy defects.
+
+## Security considerations
+
+- Installation requires Android root access and can alter the host's runtime,
+  network, mount, and boot environment. Review scripts, patches, and device
+  inputs before use.
+- Access to the Docker daemon socket is highly privileged and can grant
+  container or host-level control. Guampy does not publish that socket; do not
+  expose it through a proxy or port mapping.
+- Network publication makes services reachable on selected interfaces.
+  Explicit Docker bind addresses are intended to retain their scope, and
+  native Android services require explicit configuration. Verify the binds
+  and firewall policy for each deployment.
+- Portainer's direct HTTP endpoint is unencrypted. Restrict it to a trusted
+  network or place it behind a separately configured TLS proxy.
+- Keep SELinux Enforcing. Do not use disabling SELinux as a deployment or
+  troubleshooting workaround.
+- Kernel and vendor module changes are device-specific. Use matching firmware,
+  source revisions, modules, and boot inputs; do not flash artifacts built for
+  a different device or firmware.
+- Keep private signing keys, OEM trust material, SSH host keys, password
+  verifier data, Tailscale state, credentials, firmware, and device backups
+  outside the repository and public reports.
+
+For operational guidance, see [installation](docs/INSTALLATION.md),
+[recovery](docs/RECOVERY.md), [network publication](networking/guamp-netd/PORT_PUBLISHING.md),
+and [known limitations](docs/LIMITATIONS.md).

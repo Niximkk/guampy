@@ -10,7 +10,8 @@ explicitly listed in the release notes.
 
 ### Added
 
-- No unreleased changes.
+- Contribution, conduct, security, and support guidance with GitHub issue and
+  pull request templates.
 
 ## [0.1.0-alpha.1] - 2026-12-29
 

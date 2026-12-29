@@ -38,10 +38,10 @@ staging automation can proceed without pending external tailnet tests.
    pinned, and a matching-key signer successfully signed all 51 recovered
    unsigned module artifacts against the newly generated kernel key. Clean
    compilation and sha512 signing of all 51 modules now pass. A fresh
-   Magisk overlay and local boot repack pass extraction checks. A load test
-   against the newly built kernel remains impossible without installing and
-   booting it; this stage does not alter the functional device. OEM trust
-   certificates and compatible firmware must be privately supplied.
+   Magisk overlay and local boot repack pass extraction checks. Testing the
+   fresh modules on-device requires installing and booting the matching kernel;
+   host-side build workflows do not do this. OEM trust certificates and
+   compatible firmware must be privately supplied.
 5. The runc wrapper used Zig 0.13.0 for `aarch64-linux-musl`, but no original
    Zig archive hash was recorded. The runtime build script accepts an explicit
    compiler path and does not claim that this toolchain is pinned by checksum.

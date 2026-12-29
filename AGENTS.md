@@ -2,6 +2,10 @@
 
 Guampy is native Linux container infrastructure validated on one Motorola Moto G9 Play (`guamp`), Android 11, ARM64. It is not a universal Android runtime. The project runs on the host kernel and does not use Termux, PRoot, or a VM. Root, a compatible kernel, compatible vendor modules, and device-specific boot integration are prerequisites.
 
+Follow [`CONTRIBUTING.md`](CONTRIBUTING.md) for the public contribution
+workflow and validation expectations. This file records repository-specific
+agent constraints and recovered build behavior.
+
 ## Repository map
 
 - `networking/guamp-netd/`: original Go daemon; VETH, namespace, routing, TCP/UDP publication, Docker labels `net.guamp.*`.
