@@ -23,7 +23,8 @@ For a complete host-side build, use this dependency order:
 3. Build the kernel, then the Motorola, Qualcomm audio, and Qualcomm WLAN
    modules against that output, in that order. Sign the 51 modules afterward.
 4. Build Moby/containerd/runc with their required toolchains. Build Dropbear
-   from its signed release inputs.
+   from its signed release inputs and optionally build the native Bash SSH
+   shell with its signed GNU patches.
 5. Build the pinned Magisk native tools if a clean `magiskboot` is needed;
    assemble the overlay from the signed modules and firmware-matched VINTF
    matrix, then repack a local boot image.
@@ -269,9 +270,55 @@ GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
 
 The builder outputs `dropbear`, `dropbearkey`, `scp`, and
 `guamp-ssh-password` under `networking/guamp-netd/deploy/ssh/bin/`. It also
-uses the Android compatibility and password-auth patches in that directory.
+uses the Android compatibility, configurable administrative alias, and
+password-auth patches in that directory. `root` remains the recovery login;
+an alias is disabled until the operator explicitly configures it on-device.
 Host keys and the PBKDF2 password verifier are generated separately on-device;
 they are not build inputs and must not be staged from a developer machine.
+
+GNU Bash 5.3 (patch level 20) with bundled GNU Readline 8.3 is an optional
+Android API 30 / ARM64 build. The script verifies the archive checksum, the
+archive signature, and all 20 signed patch files against the pinned Chet Ramey
+key fingerprint. Use the NDK r21e convention already used for Dropbear:
+
+```sh
+GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+GUAMP_BUILD_DIR="$PWD/build/bash-5.3p20-aarch64" \
+./networking/guamp-netd/deploy/ssh/build-bash.sh
+```
+
+The output is `networking/guamp-netd/deploy/ssh/bin/bash`. The builder refuses
+an existing build directory and checks the AArch64 ELF and bundled Readline
+linkage. It uses `-O1` with `_FORTIFY_SOURCE=2`, stack protection, and linker
+hardening because NDK r21e Clang 9 crashes in Readline `histexpand.c` with
+FORTIFY at `-O2`; the failure was isolated to the compiler optimization level.
+It does not install on a device. The source cache is local under
+`networking/guamp-netd/deploy/ssh/source/bash-5.3/` and is not a public source
+dependency. `bash` remains optional in staging so the Android shell fallback
+continues to work if the binary is absent.
+
+Build the small Android login-shell launcher with the same NDK r21e toolchain:
+
+```sh
+GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+./networking/guamp-netd/deploy/ssh/build-shell-launcher.sh
+```
+
+It writes `networking/guamp-netd/deploy/ssh/bin/guampy-shell`, verifies the
+AArch64 ELF and system library dependencies, and normalizes Dropbear's
+login-shell argument form before starting Bash.
+
+The Docker CLI Bash completion is fetched from the exact Docker CLI commit in
+`manifests/versions.tsv` and verified by SHA-256:
+
+```sh
+GUAMP_COMPLETION_DIR="$PWD/build/ssh-completion" \
+./scripts/fetch-ssh-docker-completion.sh
+```
+
+Docker Compose v2 completion is provided through the Compose plugin registered
+in the persistent Docker CLI config and discovered by the Docker CLI completion
+script. No shell completion source is copied from an unpinned branch.
 
 After building runtime components, netd, and Dropbear, stage their files with
 explicit paths. The output directory must not exist yet:
@@ -289,15 +336,33 @@ GUAMP_DROPBEAR="$PWD/networking/guamp-netd/deploy/ssh/bin/dropbear" \
 GUAMP_DROPBEARKEY="$PWD/networking/guamp-netd/deploy/ssh/bin/dropbearkey" \
 GUAMP_DROPBEAR_PASSWORD_TOOL="$PWD/networking/guamp-netd/deploy/ssh/bin/guamp-ssh-password" \
 GUAMP_SCP="$PWD/networking/guamp-netd/deploy/ssh/bin/scp" \
+GUAMP_BASH="$PWD/networking/guamp-netd/deploy/ssh/bin/bash" \
+GUAMP_SHELL_LAUNCHER="$PWD/networking/guamp-netd/deploy/ssh/bin/guampy-shell" \
+GUAMP_DOCKER_COMPLETION="$PWD/build/ssh-completion/docker" \
 ./scripts/stage-android-runtime.sh
 ```
 
 The stage copies the SSH password configuration script and password tool as
-well as the runtime binaries. It defaults to the automatic netd template and
+well as the runtime binaries, native Bash login launcher, persistent shell
+templates, and the optional Bash binary and Docker completion. When
+`GUAMP_BASH` is set, `GUAMP_SHELL_LAUNCHER` is required. It defaults to the automatic netd template and
 example containerd config. For a manual route configuration, pass
 `GUAMP_NETD_CONFIG=/path/to/reviewed-netd.json`; replace the documentation
 CIDR in `config.manual.example.json` with the operator's intended route first.
 Staging creates files on the host only.
+
+Before deployment, make and verify an off-device backup of the active SSH
+directory, Dropbear supervisor, host keys, authorized keys, and password
+verifier. Review hashes and stage the new files beside the active copy. After
+manual deployment, run `configure-shell-environment.sh`; it creates missing
+defaults but retains existing `.profile`, `.bashrc`, `.inputrc`, history,
+`.ssh`, host keys, authorized keys, and password configuration. Run
+`configure-admin-username.sh USERNAME` only after the backup. The chosen name
+is an administrative alias for UID 0, not a separate or isolated account; it
+is intentionally absent from source and default config. Keep ADB/root shell
+recovery open while testing and preserve the existing Root SSH login.
+Deployment remains a manual operation; these helpers do not restart Dropbear,
+reboot, change SELinux, or install files on a device.
 
 ## Magisk, boot image, and overlay
 

@@ -1,0 +1,16 @@
+#!/system/bin/sh
+# Small, read-only interactive login summary.
+BASE=/data/adb/homeserver
+version=development
+if [ -r "$BASE/ssh/guampy-version" ]; then
+	IFS= read -r version < "$BASE/ssh/guampy-version" || :
+fi
+[ -n "$version" ] || version=development
+android=$(getprop ro.build.version.release 2>/dev/null)
+[ -n "$android" ] || android=Android
+arch=$(uname -m 2>/dev/null)
+case "$arch" in aarch64) arch=ARM64 ;; esac
+kernel=$(uname -r 2>/dev/null)
+host=$(hostname 2>/dev/null)
+[ -n "$host" ] || host=android
+printf 'Guampy %s\n%s | %s | Linux %s\n\n' "$version" "$android" "$arch" "$kernel"

@@ -14,6 +14,7 @@ flowchart TD
   I --> K[Optional Tailscale namespace]
   H --> L[Explicit Android host-service targets]
   B --> M[Native Dropbear]
+  M --> N[Optional native Bash and Readline session]
   M --> L
 ```
 
@@ -36,6 +37,19 @@ Persistent Docker data, named volumes, Tailscale state, and SSH credentials
 remain on-device and are not part of public artifacts. The installed system
 retained them through the observed reboot. SELinux was Enforcing during that
 validation.
+
+The SSH shell integration builds Dropbear with one optional, explicitly
+configured username alias in addition to `root`. Both resolve to UID/GID 0
+and share the existing password verifier and authorized-key configuration.
+The alias is not a separate Linux account. Its native Android launcher starts
+Bash/Readline with a persistent home; `root` retains the Android shell for
+recovery. Shell defaults are copied only when missing. On the reference Moto
+G9 Play, alias/root public-key login, unknown-user rejection, incorrect
+password rejection, interactive Bash, history, Readline search/completion,
+resize, Docker/Compose, remote commands, and SCP were exercised. Successful
+password authentication was not tested because the existing secret was not
+available to the test client. The protected backup comparison confirmed that
+the host key, authorized key, and password verifier were unchanged.
 
 ## Networking and publication
 
@@ -62,9 +76,9 @@ adjustments are documented separately.
 
 ## Validation boundary
 
-Internal service and namespace checks passed for the installed implementation,
-including port publication recovery, DNS transport/address-family checks from
-the Tailscale namespace, persistent state across reboot, and process/listener
-reconciliation. External tailnet peer access, real exit-node traffic, and
-subnet forwarding on the destination WLAN remain pending. Their absence does
-not block build-script and clean-environment reproducibility work.
+The existing runtime was left in place during SSH deployment. The reference
+device kept its four expected containers running, Tailscale reported its self
+node online, Portainer and Pi-hole Web responded over WLAN, and Pi-hole DNS A
+and AAAA queries succeeded over UDP and TCP. SELinux remained Enforcing.
+External tailnet peer access, real exit-node traffic, and subnet forwarding on
+the destination WLAN remain pending and are not inferred from the WLAN tests.

@@ -13,6 +13,19 @@ required=(
 for name in "${required[@]}"; do
   [[ -f ${!name:-} ]] || { echo "$name must name a regular input file" >&2; exit 1; }
 done
+if [[ -n ${GUAMP_BASH:-} ]]; then
+  [[ -f $GUAMP_BASH ]] || { echo "GUAMP_BASH must name a regular input file" >&2; exit 1; }
+  [[ -n ${GUAMP_SHELL_LAUNCHER:-} && -f $GUAMP_SHELL_LAUNCHER ]] || {
+    echo "GUAMP_SHELL_LAUNCHER must name the built Android login-shell launcher when GUAMP_BASH is set" >&2
+    exit 1
+  }
+fi
+if [[ -n ${GUAMP_DOCKER_COMPLETION:-} ]]; then
+  [[ -f $GUAMP_DOCKER_COMPLETION ]] || {
+    echo "GUAMP_DOCKER_COMPLETION must name a verified completion file" >&2
+    exit 1
+  }
+fi
 [[ -f $GUAMP_CONTAINERD_CONFIG && -f $GUAMP_NETD_CONFIG ]] || {
   echo "both reviewed runtime configuration files must exist" >&2
   exit 1
@@ -26,8 +39,9 @@ mkdir -p "$GUAMP_STAGE_DIR"
 stage=$GUAMP_STAGE_DIR
 lab="$stage/data/adb/homeserver/lab"
 ssh="$stage/data/adb/homeserver/ssh"
+ssh_home_templates="$ssh/share/shell"
 service="$stage/data/adb/service.d"
-mkdir -p "$stage/data/adb/homeserver/bin" "$lab/bin" "$lab/config" "$lab/scripts" "$ssh/bin" "$service"
+mkdir -p "$stage/data/adb/homeserver/bin" "$lab/bin" "$lab/config" "$lab/scripts" "$ssh/bin" "$ssh_home_templates" "$service"
 
 install -m 0755 "$GUAMP_DOCKER_CLI" "$stage/data/adb/homeserver/bin/docker"
 install -m 0755 "$GUAMP_DOCKER_COMPOSE" "$lab/bin/docker-compose"
@@ -40,8 +54,33 @@ install -m 0755 "$GUAMP_DROPBEAR" "$ssh/bin/dropbear"
 install -m 0755 "$GUAMP_DROPBEARKEY" "$ssh/bin/dropbearkey"
 install -m 0755 "$GUAMP_DROPBEAR_PASSWORD_TOOL" "$ssh/bin/guamp-ssh-password"
 install -m 0755 "$GUAMP_SCP" "$ssh/bin/scp"
+if [[ -n ${GUAMP_BASH:-} ]]; then
+  [[ -f $GUAMP_BASH ]] || { echo "GUAMP_BASH must name a regular input file" >&2; exit 1; }
+  install -m 0755 "$GUAMP_BASH" "$ssh/bin/bash"
+fi
+if [[ -n ${GUAMP_SHELL_LAUNCHER:-} ]]; then
+  [[ -f $GUAMP_SHELL_LAUNCHER ]] || {
+    echo "GUAMP_SHELL_LAUNCHER must name a regular input file" >&2
+    exit 1
+  }
+  install -m 0755 "$GUAMP_SHELL_LAUNCHER" "$ssh/bin/guampy-shell"
+fi
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/guampy-motd" "$ssh/bin/guampy-motd"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/docker" "$ssh/bin/docker"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/docker-compose" "$ssh/bin/docker-compose"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-password.sh" \
   "$ssh/configure-password.sh"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-shell-environment.sh" \
+  "$ssh/configure-shell-environment.sh"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-admin-username.sh" \
+  "$ssh/configure-admin-username.sh"
+install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.profile" "$ssh_home_templates/.profile"
+install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.bash_profile" "$ssh_home_templates/.bash_profile"
+install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.bashrc" "$ssh_home_templates/.bashrc"
+install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.inputrc" "$ssh_home_templates/.inputrc"
+if [[ -n ${GUAMP_DOCKER_COMPLETION:-} ]]; then
+  install -m 0644 "$GUAMP_DOCKER_COMPLETION" "$ssh_home_templates/docker"
+fi
 install -m 0600 "$GUAMP_CONTAINERD_CONFIG" "$lab/config/containerd.toml"
 install -m 0600 "$GUAMP_NETD_CONFIG" "$lab/config/netd.json"
 install -m 0755 "$ROOT/deploy/scripts/start-runtime.sh" "$lab/scripts/start-runtime.sh"
@@ -60,8 +99,9 @@ install -m 0755 "$ROOT/networking/guamp-netd/deploy/magisk/service.d/guamp-ssh.s
 cat > "$stage/STAGING-NOTES.txt" <<'EOF'
 Local GUAMP Android runtime staging tree.
 This tree contains executable artifacts, reviewed runtime configuration, and
-Magisk service scripts. It deliberately excludes host keys, authorized keys,
-password verifiers, Tailscale state/authentication, Docker state, and volumes.
+Magisk service scripts and optional native Bash shell defaults. It deliberately
+excludes host keys, authorized keys, password verifiers, Tailscale
+state/authentication, Docker state, and volumes.
 Review paths, ownership, SELinux labels, config values, and hashes before any
 separate device deployment. This script does not contact or modify a device.
 EOF

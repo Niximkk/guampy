@@ -46,6 +46,18 @@ process rather than disclosing them as Guampy defects.
 - Keep private signing keys, OEM trust material, SSH host keys, password
   verifier data, Tailscale state, credentials, firmware, and device backups
   outside the repository and public reports.
+- The optional SSH administrative alias is a root-equivalent login, not a
+  restricted account. It shares the existing root password verifier and
+  authorized-key file. Configure it only with an operator-chosen username and
+  keep its root-owned configuration at mode `0600`; retain the separate
+  `root` recovery login and an ADB recovery path during rollout.
+- The SSH launcher and interactive dotfiles run with UID 0. Persistent
+  `.bashrc`, `.profile`, Docker config, and completion files are therefore
+  privileged code. Review changes to them and keep the persistent home
+  directory root-owned with mode `0700`.
+- Bash is an optional staged executable. If it is absent, the native launcher
+  falls back to Android `/system/bin/sh`; this fallback does not relax the
+  Dropbear authentication or account allowlist.
 
 For operational guidance, see [installation](docs/INSTALLATION.md),
 [recovery](docs/RECOVERY.md), [network publication](networking/guamp-netd/PORT_PUBLISHING.md),

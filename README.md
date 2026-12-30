@@ -52,6 +52,7 @@ Guampy runs Linux processes directly on Android's host kernel and integrates wit
 - `guamp-netd` TCP/UDP publication on WLAN and loopback, with optional Tailscale interface integration.
 - Automatic Docker port publication that respects explicitly configured bind addresses.
 - Explicit configuration for publishing native Android host services.
+- Optional native Bash and GNU Readline SSH administration, with persistent shell state and one explicitly configured UID 0 login alias.
 - Optional Tailscale route reconciliation, including automatic WLAN subnet discovery or an explicit manual route list.
 - Android `AID_INET` (GID 3003) support for affected non-root socket users, while SELinux remains Enforcing.
 
@@ -64,10 +65,12 @@ flowchart TB
     Magisk["Magisk service supervisors"]
     Netd["guamp-netd"]
     Dropbear["Native Dropbear SSH"]
+    Bash["Optional Bash and GNU Readline session"]
     WLAN["WLAN and loopback interfaces"]
     Kernel --> Magisk
     Magisk --> Netd
     Magisk --> Dropbear
+    Dropbear --> Bash
     Netd --> WLAN
   end
 
@@ -154,7 +157,9 @@ The current evidence is specific to the reference device profile. The installed 
 
 On 2026-12-29, a WLAN IPv4 address change made in Android Settings was validated without manually restarting services: ICMP had 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP 200; and Pi-hole DNS resolved A and AAAA records.
 
-This test does not establish SSH authentication, removal of listeners bound to the previous address, DNS transport over IPv6, external Tailscale peer access, exit-node forwarding, or subnet routing. Switching between different WLAN networks and prolonged stability also remain unvalidated. See the [validation matrix](docs/reproducibility/MATRIX.md) and [known limitations](docs/LIMITATIONS.md).
+The WLAN address-change test alone does not establish SSH authentication, removal of listeners bound to the previous address, DNS transport over IPv6, external Tailscale peer access, exit-node forwarding, or subnet routing. Separate SSH checks are summarized below and in the [validation matrix](docs/reproducibility/MATRIX.md). Switching between different WLAN networks and prolonged stability also remain unvalidated. See [known limitations](docs/LIMITATIONS.md) for the complete boundary.
+
+The optional Bash/Readline SSH shell and configurable administrative alias were installed and tested on the reference Moto G9 Play. Public-key logins for the configured alias and `root`, interactive editing/history, terminal resizing, Docker/Compose, remote commands, and SCP passed. An incorrect password and unknown username were rejected; successful password login was not tested because the existing password was unavailable to the test client. Pi-hole DNS over UDP and TCP also passed via WLAN. External tailnet peer access, exit-node forwarding, and subnet routing remain pending. See the [validation matrix](docs/reproducibility/MATRIX.md) for the scope and evidence.
 
 ## Documentation
 
@@ -163,6 +168,7 @@ This test does not establish SSH authentication, removal of listeners bound to t
 - [Compatibility and vendor modules](docs/COMPATIBILITY.md)
 - [Installation workflow](docs/INSTALLATION.md)
 - [Deployment and operational notes](docs/DEPLOYMENT.md)
+- [Native SSH administration](networking/guamp-netd/deploy/ssh/README.md)
 - [TCP/UDP and Tailscale publication](networking/guamp-netd/PORT_PUBLISHING.md)
 - [Reproducibility matrix](docs/reproducibility/MATRIX.md)
 - [Recovery](docs/RECOVERY.md)

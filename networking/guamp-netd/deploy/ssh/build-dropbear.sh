@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 SOURCE_DIR="$SCRIPT_DIR/source"
 PATCH_FILE="$SCRIPT_DIR/patches/android-native-compat.patch"
+ADMIN_ALIAS_PATCH="$SCRIPT_DIR/patches/admin-alias.patch"
 OUT_DIR="$SCRIPT_DIR/bin"
 BUILD_DIR=${GUAMP_BUILD_DIR:-"$SCRIPT_DIR/build/dropbear-2026.95"}
 NDK_ROOT=${GUAMP_ANDROID_NDK:?Set GUAMP_ANDROID_NDK to an Android NDK r21e installation}
@@ -29,6 +30,7 @@ printf '%s  %s\n' "$EXPECTED_SHA256" "$SOURCE_DIR/$ARCHIVE" | sha256sum -c -
 tar -xjf "$SOURCE_DIR/$ARCHIVE" -C "$BUILD_DIR"
 cd "$BUILD_DIR/dropbear-2026.95"
 patch --batch --forward -p1 < "$PATCH_FILE"
+patch --batch --forward -p1 < "$ADMIN_ALIAS_PATCH"
 cat > localoptions.h <<'EOF'
 /* Passwords use the GUAMP PBKDF2 verifier, not Android's account database. */
 #define DROPBEAR_SVR_PASSWORD_AUTH 1
@@ -51,6 +53,9 @@ CFLAGS='-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2' \
 # PBKDF2 hash, so satisfy Dropbear's legacy feature guard without linking crypt.
 sed -i 's@^/\* #undef HAVE_CRYPT \*/$@#define HAVE_CRYPT 1@' config.h
 grep -q '^#define HAVE_CRYPT 1$' config.h
+grep -q 'GUAMP_ADMIN_USER_FILE' src/android-passwd.h
+grep -q 'guamp_is_admin_alias' src/svr-auth.c
+grep -q 'guamp_getpwnam(li->username)' src/loginrec.c
 make -j"${GUAMP_BUILD_JOBS:-2}" PROGRAMS='dropbear dropbearkey scp' \
     > "$BUILD_DIR/build.log" 2>&1
 

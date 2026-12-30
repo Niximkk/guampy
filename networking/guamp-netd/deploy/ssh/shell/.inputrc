@@ -1,0 +1,6 @@
+set editing-mode emacs
+set enable-bracketed-paste on
+set completion-ignore-case on
+set show-all-if-ambiguous on
+set colored-stats on
+"\C-r": reverse-search-history

@@ -58,6 +58,23 @@ Kernel config and signing rules:
   inserting the freshly signed set. Preserve per-file extraction checks.
 - Kbuild `.cmd` files are useful evidence of compiler flags but include local
   paths; summarize them in docs rather than committing raw files.
+- The SSH administrative alias is opt-in and maps to UID/GID 0. Never add a
+  personal alias name to public source/default config. Keep the root recovery
+  path and both existing authentication mechanisms. The alias patch must
+  reject unknown usernames and require a root-owned mode-0600 config file.
+- Android has no passwd entry for the configured alias. Dropbear's PTY login
+  recorder must use the same synthetic account lookup as authentication and
+  channel setup; otherwise public-key remote commands can work while PTY
+  sessions terminate with `login_init_entry: Cannot find user`.
+- Native Bash is optional at staging/runtime and falls back to
+  `/system/bin/sh`. Its persistent shell templates run with root privileges;
+  never overwrite existing home state, host keys, authorized keys, password
+  verifier, or Docker config during setup.
+- NDK r21e Clang 9 crashes in Readline `histexpand.c` with
+  `_FORTIFY_SOURCE=2` at `-O2`; the same translation unit compiles at `-O1`
+  with FORTIFY enabled. Keep the builder at `-O1` with stack protection and
+  linker hardening unless the pinned compiler failure is independently fixed.
+  Do not silently replace the pinned NDK or present this as a device limitation.
 - Boot images and firmware are user-supplied private inputs. Build scripts
   must not flash, reboot, unlock, or install them.
 - External Motorola module builds expect `android-tree/kernel/msm-4.19` and

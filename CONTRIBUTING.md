@@ -102,6 +102,14 @@ and run `git apply --check` from that source tree. Use
 commands when a patch requires compilation. For documentation-only changes,
 check links, code fences, and `git diff --check`.
 
+Dropbear patches must preserve both password and public-key authentication,
+retain the `root` recovery login, and fail closed for unknown SSH names.
+Administrative aliases are explicit UID 0 aliases, not isolated accounts;
+never hardcode a contributor's username. Treat SSH startup scripts, shell
+wrappers, and root-owned dotfiles as privileged code. Bash and completion
+sources must remain pinned and checksum/signature verified; do not check in
+compiled shell binaries or fetched source caches.
+
 Do not claim a host test proves Android behavior. Hardware checks must be
 performed by the device owner and reported with the exact profile and sanitized
 evidence; contributors are not expected to flash or change a device to get a

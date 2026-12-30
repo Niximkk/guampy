@@ -2,6 +2,7 @@
 /build/
 **/bin/
 **/build/
+networking/guamp-netd/deploy/ssh/source/
 *.o
 *.a
 *.so

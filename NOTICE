@@ -10,6 +10,9 @@ Upstream components referenced by source patches (not redistributed here as comp
 - runc: Apache-2.0.
 - libseccomp: LGPL-2.1-or-later.
 - Dropbear: MIT-style license with project-specific notices; consult the exact upstream release archive before redistributing binaries or source.
+- GNU Bash: GPL-3.0-or-later.
+- GNU Readline (bundled in the Bash build): GPL-3.0-or-later.
+- Docker CLI Bash completion fetched by the optional SSH staging helper: Apache-2.0; it is not vendored in the repository.
 - Magisk: GPL-3.0-or-later for applicable upstream source; Guampy deployment scripts do not include Magisk source.
 
 Patches modify upstream source. Preserve upstream headers and license files when applying or redistributing the resulting components. This notice is a provenance summary, not a license conclusion for every file in an upstream tree. Check file-level notices and applicable obligations before distributing combined binaries or a device image.

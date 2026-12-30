@@ -12,6 +12,32 @@ explicitly listed in the release notes.
 
 - Contribution, conduct, security, and support guidance with GitHub issue and
   pull request templates.
+- Reproducible Android ARM64 Bash 5.3 patch-level 20 build with bundled GNU
+  Readline 8.3, persistent interactive shell defaults, and optional Docker
+  Compose-aware completion.
+- A configurable, explicitly enabled Dropbear administrative login alias that
+  maps to UID 0 while preserving the existing `root` recovery login and
+  authentication configuration.
+- A native Android login launcher that starts Bash for the alias, preserves
+  the Android shell for `root`, and provides a shell fallback if Bash is
+  unavailable. The alias is resolved through Android's synthetic account path
+  for both authentication and PTY login recording.
+
+Hardware validation on the reference Moto G9 Play confirmed alias and root
+public-key login, UID 0, unknown-user rejection, incorrect-password rejection,
+interactive Bash, Readline Tab/Ctrl+R, persistent history, terminal resizing,
+Docker/Compose access and completion registration, quiet remote commands, and
+SCP upload/download. A valid password login was not tested because the
+operator's existing password was not available to the test client. The
+Dropbear host key, authorized key and password-verifier files matched the
+protected pre-change backup.
+
+Pi-hole DNS A/AAAA queries passed over UDP and TCP via WLAN; Pi-hole Web and
+Portainer returned their expected HTTP responses. Docker, containerd,
+guamp-netd, Dropbear, Pi-hole, Portainer, Snowflake and Tailscale were
+operational, Tailscale reported its self node online, and SELinux remained
+Enforcing. External tailnet peer access, exit-node forwarding, subnet routing,
+and successful password authentication remain unvalidated.
 
 ## [0.1.0-alpha.1] - 2026-12-29
 

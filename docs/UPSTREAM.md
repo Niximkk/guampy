@@ -15,6 +15,8 @@ The patches in this repository were exported from the local worktrees below. The
 | runc | `opencontainers/runc` | `6c52b3fc541fb26fe8c374d5f58112a0a5dbda66` | `v1.2.4` |
 | libseccomp (build dependency) | `seccomp/libseccomp` | `292a4aa` | `v2.5.6` |
 | Dropbear (SSH) | upstream release archive | `2026.95` | release archive SHA-256 `931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36` |
+| GNU Bash | `gnu.org/gnu/bash` | `5.3`, signed patches `bash53-001` through `bash53-020` | archive and patch SHA-256 values are in `networking/guamp-netd/deploy/ssh/patches/bash-5.3p20.sha256`; patch key fingerprint `7C0135FB088AAF6C66C650B9BB5869F064EA74AB` |
+| GNU Readline | bundled with GNU Bash | `8.3` | bundled source is covered by the Bash archive and patch checksums above |
 | Magisk (device integration) | `topjohnwu/Magisk` | `ccb264f33aa245aba26a9b2508a54c40041eb46e` | `v30.6` |
 
 Moby, containerd, runc, kernel, and Magisk patches were exported from uncommitted source changes in those exact worktrees. Run `git apply --check` against pinned clean sources before building; `scripts/verify-pins.sh` covers Moby/containerd/runc after checking their revisions. The `runc-guamp` name was a local worktree/branch label for runc changes, not a distinct upstream repository.
@@ -25,6 +27,7 @@ The Go network daemon is original project source, module path `guamp-netd`, and 
 
 - Kernel source is a Motorola Qualcomm Android kernel tree at the commit above. The source workspace contained an Android NDK r21e and Clang archive `clang-r383902b.tar.gz` (SHA-256 `43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce`).
 - Dropbear script targets Android API 30 / ARM64 using NDK r21e. The NDK archive in the source workspace had SHA-256 `ad7ce5467e18d40050dc51b8e7affc3e635c85bd8c59be62de32352328ed467e`.
+- Bash targets Android API 30 / ARM64 with the same NDK r21e compiler convention. Its GNU Readline 8.3 copy is built into Bash; no separate readline runtime library is required.
 - Go 1.22.11 Linux amd64 archive observed in the source workspace had SHA-256 `0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991`.
 - The installed `guamp-netd` build metadata reports Go 1.26.4. Its official Linux amd64 archive SHA-256 is recorded in `docs/reproducibility/CHECKSUMS.sha256`; this is a separate toolchain from the one observed for Moby, containerd, and runc.
 - The runc static cross-compiler wrapper called Zig 0.13.0 and targeted `aarch64-linux-musl`. No original Zig package/archive checksum was preserved; set `GUAMP_RUNC_CC` explicitly and record the toolchain supplied to a build.
@@ -58,5 +61,6 @@ These are the repositories configured in the inspected source worktrees or the p
 | Go | [Go 1.22.11 Linux amd64 archive](https://go.dev/dl/go1.22.11.linux-amd64.tar.gz) |
 | Go for `guamp-netd` | [Go 1.26.4 Linux amd64 archive](https://go.dev/dl/go1.26.4.linux-amd64.tar.gz) |
 | Dropbear | [Dropbear releases](https://matt.ucc.asn.au/dropbear/releases/) |
+| GNU Bash and Readline | [GNU Bash releases and signed patches](https://ftp.gnu.org/gnu/bash/) |
 
 The local Clang archive's SHA-256 is recorded, but its exact original download URL was not captured. Google's AOSP Gitiles contains the `clang-r383902b` prebuilt directory on Android 11 branches; use that official source and verify the archive hash before accepting it. The exact Android vendor tree manifest and firmware source also remain unresolved; do not infer them from these component repository links.

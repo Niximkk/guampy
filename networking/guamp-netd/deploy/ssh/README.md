@@ -1,7 +1,153 @@
-# Native Android SSH
+# Native Android SSH administration
 
-Dropbear is built for Android ARM64 using the pinned upstream 2026.95 release and the Android NDK. The build verifies the upstream signatures and signed archive checksum when the release files and signing key are obtained from the official project. Review `build-dropbear.sh` and upstream license notices before redistribution.
+Guampy builds Dropbear for Android ARM64 and can provide an optional native
+Bash 5.3 shell with GNU Readline 8.3. It runs directly on Android's host
+kernel. It does not use Termux, PRoot, chroot, or a virtual machine, and it
+does not modify `/system` or `/vendor`.
 
-The device supervisor is [`../magisk/service.d/guamp-ssh.sh`](../magisk/service.d/guamp-ssh.sh). It expects SSH host keys and the optional PBKDF2 password verifier to be generated locally with restrictive permissions. Those files are deliberately absent from this repository. Prefer public-key authentication and limit the listener to trusted interfaces. The supervisor binds loopback and the current private `wlan0` address. An explicit `host_services` entry can publish the loopback listener into the Tailscale namespace without depending on WLAN or container addresses. The included build does not provide SFTP; use SCP.
+## Login model
 
-To build, set `GUAMP_ANDROID_NDK` to a local NDK r21e directory and place the signed Dropbear release inputs in this directory's `source/` subdirectory. Build outputs are local and ignored.
+Dropbear retains the existing `root` login and its password and public-key
+authentication paths. A second login name can be enabled explicitly with
+`configure-admin-username.sh USERNAME`. The configured name is an alias for
+UID 0 and GID 0, not a separate or isolated Linux user. It shares the existing
+Dropbear password verifier and authorized-key file, so either login name has
+the same administrative authority. The public source and staged defaults do
+not choose a username.
+
+The alias configuration is accepted only from the root-owned regular file
+`/data/adb/homeserver/ssh/admin-username`, with mode `0600` and a restricted
+lowercase username syntax. Android account lookup is limited to `root` and
+the configured alias; unknown names are rejected. The synthetic alias uses
+the native `guampy-shell` launcher. It starts Bash as a login shell and falls
+back to `/system/bin/sh` if Bash is missing. The original `root` entry keeps
+the Android shell for recovery.
+
+## Persistent interactive environment
+
+The alias uses `/data/adb/homeserver/ssh/home` as its persistent home. The
+setup helper creates `.profile`, `.bashrc`, `.inputrc`, `.bash_history`,
+`.ssh`, and Docker config/completion directories only when missing. Existing
+shell files, history, `.ssh` content, Dropbear host keys, authorized keys, and
+the password verifier are retained. Dropbear's existing authorized-key path
+remains `/data/adb/homeserver/ssh/authorized_keys`; it is shared by the root
+and alias logins.
+
+For interactive PTY sessions, the launcher starts Bash as a login shell. GNU
+Readline provides line editing, Ctrl+R reverse history search, Tab completion,
+and terminal resize handling. History is appended to the persistent file.
+Non-interactive remote commands and SCP run through Bash without loading the
+interactive `.bashrc` or printing a MOTD. If Bash is absent, the launcher uses
+the Android shell fallback. No SFTP subsystem is built; SCP remains the file
+transfer method.
+
+The environment sets `HOME`, `SHELL`, `PATH`, `TERM`, UTF-8 locale defaults,
+`DOCKER_HOST`, and `DOCKER_CONFIG`. `docker` and `docker-compose` wrappers use
+the existing Guampy binaries and socket. The setup helper registers Compose
+v2 as the Docker CLI plugin without replacing an existing conflicting plugin.
+The optional Docker CLI completion file is fetched from the pinned Docker CLI
+commit; Compose subcommand completion is delegated through that plugin. A
+`bb` shell function calls Guampy's BusyBox directly instead of shadowing
+Android command names.
+
+The optional MOTD is limited to interactive PTY logins and prints the Guampy
+version file, Android release, architecture, and kernel release dynamically.
+Set `GUAMP_SSH_MOTD=0` near the top of the persistent `.bashrc` to disable it.
+It uses only Android system utilities and Bash built-ins.
+
+## Build and stage
+
+Build the native login-shell launcher with NDK r21e:
+
+```sh
+GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+./networking/guamp-netd/deploy/ssh/build-shell-launcher.sh
+```
+
+The script compiles `guampy-shell.c` for Android ARM64, verifies the ELF
+machine and system-library dependencies, and writes `bin/guampy-shell`. It
+normalizes Dropbear's login-shell invocation before executing Bash.
+
+Build Bash 5.3 patch level 20 and bundled GNU Readline 8.3 with the pinned
+patches and NDK r21e:
+
+```sh
+GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+GUAMP_BUILD_DIR="$PWD/build/bash-5.3p20-aarch64" \
+./networking/guamp-netd/deploy/ssh/build-bash.sh
+```
+
+`build-bash.sh` verifies the archive and patch checksums and GPG signatures.
+The patch key fingerprint is pinned in the script and documented in
+[`docs/UPSTREAM.md`](../../../../docs/UPSTREAM.md). Dropbear uses the Android
+compatibility, configurable alias, and custom PBKDF2 authentication patches;
+follow the exact source inputs and command in [`BUILDING.md`](../../../../BUILDING.md).
+
+The Docker completion fetcher is optional:
+
+```sh
+GUAMP_COMPLETION_DIR="$PWD/build/ssh-completion" \
+./scripts/fetch-ssh-docker-completion.sh
+```
+
+Pass its `docker` output as `GUAMP_DOCKER_COMPLETION`, the built Bash as
+`GUAMP_BASH`, and the launcher as `GUAMP_SHELL_LAUNCHER` to
+`scripts/stage-android-runtime.sh`. The stage is a host-side directory and
+does not contact the device. Review hashes and files before any separate
+deployment.
+
+## Device deployment and recovery
+
+Before changing the active SSH service, back up the existing SSH directory,
+Dropbear binaries, Magisk supervisor, host keys, authorized keys, and password
+verifier to protected off-device storage. Stage and inspect a complete new
+copy first. Keep an independent ADB root shell available throughout testing.
+The generic deployment helpers are copied into the stage:
+
+```sh
+/data/adb/homeserver/ssh/configure-shell-environment.sh
+/data/adb/homeserver/ssh/configure-admin-username.sh USERNAME
+```
+
+Run these as root after placing the staged files. Shell setup copies only
+missing defaults. The alias helper refuses to overwrite an existing alias;
+`disable` moves its configuration to a retained `.disabled.*` file. Preserve
+the host keys, authorized keys, password verifier, all Docker volumes, runtime
+configuration, and Tailscale state. Keep the Android `root` login available
+until alias, password, public-key, interactive, remote-command, and SCP tests
+have passed. SELinux must remain Enforcing.
+
+Dropbear continues to run under the existing Magisk service supervisor. Its
+listener and host-service publication configuration are unchanged by the
+login-shell launcher, so dynamic WLAN and Tailscale publication continue to use the
+existing `guamp-netd` integration. Do not remove a recovery route or change
+network publication during shell validation.
+
+If a future rollout fails, keep the ADB root shell open and restore the
+pre-change Dropbear binaries and supervisor from the verified backup before
+starting the previous supervisor. Restore only files that were replaced; do
+not overwrite host keys, authorized keys, or the password verifier when they
+remain unchanged. Keep the backup until the original root login and SSH
+publication are verified. On-device restart and rollback are deliberately not
+automated by the host build scripts.
+
+## Validation boundary
+
+Build checks prove source pins, signatures, patch application, and ARM64 ELF
+linkage locally. On the reference Moto G9 Play (Android 11 ARM64), hardware
+checks confirmed public-key login for the configured alias and `root`, UID 0,
+unknown-user rejection, incorrect-password rejection, interactive Bash and
+MOTD, Tab completion, Ctrl+R, persistent history, terminal resize, Docker and
+Compose, quiet remote commands, and SCP upload/download. A Dropbear supervisor
+restart recovered a single listener. The existing host key, authorized key,
+and password-verifier file hashes matched the protected pre-change backup.
+The four expected containers remained active, Pi-hole DNS A/AAAA queries
+passed over UDP/TCP via WLAN, Portainer and Pi-hole Web responded, Tailscale
+reported its self node online, and SELinux remained Enforcing.
+
+Successful password authentication was not tested because the existing
+password was not available to the test client; the verifier itself was
+preserved and an incorrect password was rejected. Tailnet peer access, DNS
+from an external peer, exit-node forwarding, and subnet routing were not
+validated by these WLAN tests. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
+for component-specific evidence.
