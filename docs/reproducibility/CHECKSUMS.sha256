@@ -1,6 +1,11 @@
 # SHA-256 of observed/verified archives and release artifacts; binaries are intentionally not included.
+# Official replacement archive: immutable AOSP Gitiles commit 0e9e7035bf8ad42437c6156e5950eab13655b26c.
+540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169  clang-r383902b-aosp-0e9e7035.tar.gz
+# Historical archive observed in the original workspace; the acquisition URL was not retained.
+43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce  clang-r383902b-historical-workspace.tar.gz
+# GitHub release asset digest for topjohnwu/ondk tag r29.3 (Linux).
+4e1a1ea10d675593621ae755a3fcc79f9a839fff0b24ef74870844fd5a025e7f  ondk-r29.3-linux.tar.xz
 ad7ce5467e18d40050dc51b8e7affc3e635c85bd8c59be62de32352328ed467e  android-ndk-r21e-linux-x86_64.zip
-43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce  clang-r383902b.tar.gz
 0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991  go1.22.11.linux-amd64.tar.gz
 1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f  go1.26.4.linux-amd64.tar.gz
 d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea  zig-linux-x86_64-0.13.0.tar.xz

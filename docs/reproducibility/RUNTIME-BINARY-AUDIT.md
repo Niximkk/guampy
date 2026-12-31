@@ -25,3 +25,19 @@ or runc device hash differs. The observed Go metadata, flags, tags, versions,
 ELF properties, preserved binaries, patches, and clean output hashes are the
 evidence used to bound those differences. A full dependency listing remains
 recoverable by extracting the binaries and running `go version -m`.
+
+## Alpha.3 clean-room rebuild update
+
+The table above preserves the first-stage comparison with device binaries. A
+later alpha.3 clean-room run rebuilt the patched Go toolchain, Moby, containerd,
+shim, runc, and `guamp-netd` from fresh pinned source trees. The resulting
+hashes are `dockerd`
+`3a1f595c8f14a154c7f7d76d1086b5eb4beb4a4fda67edc98287ad3c4819e834`,
+`containerd` `eeb7554aaaf5be16a63ebc665dcf2aa173b4b00cb2bb538d394f5014f627eb7a`,
+shim `3a58d9f9f4e95e22e4c6c49e83bb09a250d801db96574b45d626f5a6e2a8a3ff`,
+`runc-guamp` `9b67b217c7e9512833c3a44614b56d3ec91619348df71bbbb40cfcf555c05a0b`,
+and `guamp-netd`
+`59861a43fa750ee36dc9f1fa2cfa39cd102049b730bea0835ad28a86b0bfc372`.
+The Moby build used an explicit build-time metadata value; this is not evidence
+of a functional change. See `HOST-VALIDATION.json` for complete artifact hashes
+and toolchain provenance. No fresh binary was installed or tested on hardware.

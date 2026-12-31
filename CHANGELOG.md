@@ -16,12 +16,27 @@ explicitly listed in the release notes.
 - A machine-readable Moto G9 Play device profile, host dependency manifest,
   build provenance format, artifact/staging validators, and WSL2 host
   validation record.
-- A clean-source static ARM64 libseccomp build workflow. Zig 0.13.0 acquisition
-  uses the official release-index checksum; Magisk ONDK's unavailable
-  historical checksum remains a documented blocker.
+- Verified acquisition and extraction of Go 1.22.11/1.26.4, NDK r21e,
+  Android Clang r383902b, Zig 0.13.0, and Magisk ONDK r29.3. The Magisk ONDK
+  official release digest is pinned; the historical original-workspace URL
+  and Go bootstrap version remain unknown.
+- A clean-source static ARM64 libseccomp workflow and cryptographic PKCS#7
+  verification for freshly signed kernel modules.
+- A verified Dropbear source acquisition command and isolated output options
+  for guamp-netd, Dropbear, Bash, and the shell launcher.
+- Clean-room host results for the kernel, all 51 vendor modules, patched Go,
+  runtime, native SSH, Magisk native tools, overlay, staging, and local boot
+  repack. Fresh outputs were not installed on a device.
 - Recovered historical containerd deployment evidence and explicit boundaries
   between hardware-validated operation, host build checks, and untested
   first-time installation/rollback procedures.
+
+### Fixed
+
+- The POSIX `build-guamp-netd.sh` helper now uses POSIX test syntax and refuses
+  to overwrite a caller-selected existing output.
+- The module signing stage now cryptographically verifies each detached PKCS#7
+  signature against the freshly generated public signer certificate.
 
 ## [0.1.0-alpha.2] - 2026-12-30
 

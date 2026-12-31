@@ -1,41 +1,136 @@
 {
-  "schema_version": 1,
-  "purpose": "Host environment used to validate the alpha.3 reproducibility tooling; not a recovered historical minimum or a complete kernel build environment.",
-  "observed_on": "2026-12-30",
+  "schema_version": 2,
+  "purpose": "Host-only clean-room build evidence for alpha.3 reproducibility work. No device was queried or modified.",
+  "observed_on": "2026-12-31",
   "host": {
     "distribution": "Ubuntu 22.04.5 LTS",
     "execution": "WSL2",
     "kernel_release": "6.6.87.2-microsoft-standard-WSL2",
-    "architecture": "x86_64"
+    "architecture": "x86_64",
+    "packages": {
+      "gcc": "11.4.0",
+      "gcc_package": "11.4.0-1ubuntu1~22.04.5",
+      "g++_package": "11.4.0-1ubuntu1~22.04.5",
+      "binutils": "2.38-4ubuntu2.14",
+      "make": "4.3-4.1build1",
+      "python": "3.10.12",
+      "bc": "1.07.1-3build1",
+      "bison": "2:3.8.2+dfsg-1ubuntu0.22.04.1",
+      "flex": "2.6.4-8build2",
+      "libelf_dev": "0.186-1ubuntu0.2",
+      "libssl_dev": "3.0.2-0ubuntu1.31"
+    },
+    "historical_package_versions_recovered": false
   },
-  "host_tools": {
-    "bash": "5.1.16",
-    "git": "2.34.1",
-    "make": "4.3",
-    "gcc": "11.4.0",
-    "g++": "11.4.0",
-    "python3": "3.10.12",
-    "pkg-config": "0.29.2",
-    "go": "1.26.4",
-    "zig": "0.13.0"
+  "toolchains": {
+    "android_clang": {
+      "identity": "Android Clang 11.0.2 based on r383902b",
+      "source_commit": "0e9e7035bf8ad42437c6156e5950eab13655b26c",
+      "archive_sha256": "540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169",
+      "historical_archive_sha256": "43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce",
+      "historical_url_recovered": false,
+      "tree_comparison": "All paths, contents, and modes match except bin/remote_toolchain_inputs metadata."
+    },
+    "android_ndk": "r21e / 21.4.7075529; SHA-256 ad7ce5467e18d40050dc51b8e7affc3e635c85bd8c59be62de32352328ed467e",
+    "zig": "0.13.0; SHA-256 d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea",
+    "go_bootstrap": "go1.22.11 linux/amd64; SHA-256 0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991",
+    "go_runtime": "patched go1.22.11 built successfully with the verified stock go1.22.11 GOROOT_BOOTSTRAP",
+    "go_netd": "go1.26.4 linux/amd64; SHA-256 1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f",
+    "magisk_ondk": {
+      "version": "r29.3",
+      "official_asset_sha256": "4e1a1ea10d675593621ae755a3fcc79f9a839fff0b24ef74870844fd5a025e7f",
+      "rustc": "1.91.1-nightly (ed61e7d7e 2025-11-07)",
+      "cargo": "1.91.1-nightly (ea2d97820 2025-10-10)"
+    },
+    "original_host_gcc_binutils_versions": "unknown"
   },
-  "validation_scope": [
-    "guampy help/preflight/host-only doctor",
-    "guamp-netd go test, go test -race, and go vet",
-    "Zig wrapper compiled a C probe and readelf identified it as ELF64 AArch64",
-    "static ARM64 libseccomp 2.5.6 built twice from the same verified inputs; archive SHA-256 matched across runs and members were verified AArch64",
-    "Markdown local-link checks and Python/Shell syntax checks"
-  ],
-  "repeated_build_evidence": {
-    "component": "static ARM64 libseccomp 2.5.6",
-    "zig_archive_sha256": "d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea",
-    "artifact_sha256_each_run": "ed3485ff094dba03a2242055bfb77e713fc24c93f477d39e6fd9530ffaf33270",
-    "result": "byte-identical across two runs on this host after debug/source path normalization; this does not imply cross-host byte identity"
+  "bootstrap": {
+    "clean_cache_downloads": "all six pinned toolchain archives downloaded and SHA-256 verified",
+    "extraction_checks": "all archive markers and executable version checks passed",
+    "repeat_run": "all six cached archives reverified and installed versions accepted",
+    "android_sdk_scope": "Minimal SDK package root with NDK r21e and Magisk ONDK; full Android Studio SDK not required."
   },
+  "clean_room_pipeline": {
+    "source_revisions": "fresh checkout of all revisions in manifests/versions.tsv, including recursive Magisk submodules and three kernel techpacks",
+    "source_patches": "pinned Guampy patches applied to disposable fresh trees",
+    "components": {
+      "kernel": "PASS: ARM64 Image, DTBs, in-tree modules; matching Module.symvers reference hash",
+      "motorola_modules": "PASS: 21/21 compiled",
+      "qualcomm_audio_modules": "PASS: 29/29 compiled",
+      "qualcomm_wlan_module": "PASS: 1/1 compiled",
+      "module_signatures": "PASS: all 51 use SHA-512, matching vermagic, and detached PKCS#7 verifies against the fresh public signer certificate",
+      "patched_go_toolchain": "PASS: Go 1.22.11 rebuilt from fresh verified archive",
+      "libseccomp": "PASS: static ARM64 archive built with Zig 0.13.0",
+      "runtime": "PASS: dockerd, containerd, shim, and runc-guamp",
+      "guamp_netd": "PASS: ARM64 binary built using Go 1.26.4",
+      "docker_cli_compose": "PASS: official ARM64 release artifacts match pinned hashes",
+      "dropbear": "PASS: archive and signatures checked; ARM64 Dropbear, dropbearkey, scp, and password helper built",
+      "bash": "PASS: GNU Bash 5.3 patchlevel 20, bundled GNU Readline 8.3, ARM64 ELF checked",
+      "shell_launcher": "PASS: Android ARM64 ELF and dynamic dependencies checked",
+      "magisk_native": "PASS: pinned v30.6 native targets built for declared Android/host architectures",
+      "overlay": "PASS: 51 fresh signed modules and private firmware-matched VINTF matrix extracted byte-identically",
+      "boot_repack": "PASS: fresh kernel, ramdisk, and DTB re-extracted byte-identically from local output",
+      "stage": "PASS: generated staging tree checksum validator passed"
+    },
+    "device_access": false,
+    "used_original_compiled_artifacts": false,
+    "used_original_toolchain_cache": false,
+    "used_original_signing_keys": false,
+    "private_inputs": "One device-matched Magisk-patched base boot image; its embedded VINTF matrix was extracted for local repack. No private input digest or path is published."
+  },
+  "artifact_sha256": {
+    "kernel_image": "a4ed2e1013fb8f17b9c240a84091bd54b2fe6841907f09757f14ed4c37e19eaf",
+    "kernel_module_symvers": "638c4979ca4fc564fa8ef08422a24ba23197b0f79e887a032f914088b9df0b1b",
+    "kernel_system_map": "060c828d3129b29d47933f724d042fa61203d58495fd77dca068f1564ac1579e",
+    "signed_modules_sha256sums": "7ff8db72890a4da3cec900941d1fdcc76d946d92a153e994bb712ecfe0b96ea7",
+    "static_arm64_libseccomp": "ed3485ff094dba03a2242055bfb77e713fc24c93f477d39e6fd9530ffaf33270",
+    "moby_dockerd": "3a1f595c8f14a154c7f7d76d1086b5eb4beb4a4fda67edc98287ad3c4819e834",
+    "containerd": "eeb7554aaaf5be16a63ebc665dcf2aa173b4b00cb2bb538d394f5014f627eb7a",
+    "containerd_shim": "3a58d9f9f4e95e22e4c6c49e83bb09a250d801db96574b45d626f5a6e2a8a3ff",
+    "runc_guamp": "9b67b217c7e9512833c3a44614b56d3ec91619348df71bbbb40cfcf555c05a0b",
+    "guamp_netd": "59861a43fa750ee36dc9f1fa2cfa39cd102049b730bea0835ad28a86b0bfc372",
+    "docker_cli": "3e2d3307e386e59268ab1b17c195f5f224b7c616f06c553d22c0d10f90e5e618",
+    "docker_compose": "0c4591cf3b1ed039adcd803dbbeddf757375fc08c11245b0154135f838495a2f",
+    "bash": "5932a9c882bff609b9bedee49ba861c09d5ae690ef5389b82a5aeff52b305f72",
+    "dropbear": "a6166306be5823a825ed4f81c4955c6786be1e223b2191694fa5c26cde03cc51",
+    "dropbearkey": "96fcf861c7c1e128ad4a271139f384d2ee3d52606bb8128c0ec7ad05effa417f",
+    "scp": "005689014cf442a4b010bb833363849e87d237893c8a84abb0436784b7cfdcfd",
+    "ssh_password_helper": "87cbd2cdbc5641b99de2897d78f42a06fda8bfecf81615c740e997e5d4345533",
+    "ssh_shell_launcher": "b44fe9424616992aaad65ea0301ae30fb13d6b16ae94a0293a02f120ef72e7e3",
+    "magiskboot_arm64": "f1f620098995253c99e75394986561828e19ba622b89c3a9131e9cf34ff3a9dc",
+    "magiskboot_host_x86_64": "211916e72c7ebb3492977ce699bb800297adcb4373bd8ad83676e800619bfef5",
+    "overlay_ramdisk": "8cdd0bb7188525853950622ed85dcf1468062216e3d16943c35066e0ef266bab",
+    "repacked_boot_image": "14e906bdf27af75ab7c52d27255486767361fb41deebf4780681fdb611ce57fc",
+    "staging_sha256sums": "80255bab9813ca65a73c36ffe6295d6202bbd7b4160496ce3dd7ddcf79c76f54"
+  },
+  "duration_notes": {
+    "kernel": "approximately 11 minutes wall time",
+    "magisk_native": "approximately 8 minutes; overlapped with kernel",
+    "vendor_modules": "approximately 7 minutes for Motorola/audio/WLAN and signing; overlapped with runtime compilation",
+    "runtime_go_and_containers": "approximately 5 minutes for Moby/containerd/shim/runc after the patched Go toolchain was ready",
+    "ssh_and_libseccomp": "approximately 2-4 minutes per component; overlapped with kernel build",
+    "full_activity_window": "approximately 35 minutes from bootstrap/source acquisition through stage and local boot repack; several builds ran concurrently",
+    "precision": "Approximate durations inferred from process elapsed times and artifact timestamps; not a benchmark."
+  },
+  "interface_tests": {
+    "preflight_json": "ready; no required command blockers",
+    "doctor_json": "host_only; ADB not requested",
+    "invalid_component": "exit 2 with actionable unknown-component message",
+    "invalid_bootstrap_component": "exit 2 with actionable unsupported-component message",
+    "missing_archive": "exit 3 with exact missing archive and bootstrap hint",
+    "repeated_bootstrap": "pass",
+    "existing_output": "exit 1; refused overwrite",
+    "controlled_interrupt": "SIGINT sent to a stubbed, blocking netd compiler; exit 124 and no output file created",
+    "module_signature_tamper": "exit 4; flipping a signed module payload byte causes PKCS#7 verification to fail",
+    "stage_validation": "pass"
+  },
+  "functional_reproducibility": "The public pinned sources and documented verified toolchains produced the expected ARM64 artifact classes in one isolated WSL2 Ubuntu host build. This does not establish byte-identical output across hosts.",
   "not_validated": [
-    "fresh-host acquisition of the full Android Clang archive",
-    "Magisk ONDK acquisition because the historical package checksum is unavailable",
-    "full kernel, vendor module, Magisk native, and boot image rebuilds in this validation pass",
-    "any device inventory or hardware operation"
+    "installation or boot of fresh kernel/modules/boot image",
+    "first-time unlock-independent startup",
+    "fresh module loading or OEM firmware compatibility",
+    "generic flash/partition/rollback procedure",
+    "independent tailnet DNS, exit-node forwarding, or subnet routing",
+    "byte-identical cross-host output"
   ]
 }

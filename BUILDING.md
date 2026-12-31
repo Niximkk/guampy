@@ -7,15 +7,18 @@ Use the host-side entry point from a Linux checkout (native Linux or WSL2):
 ```sh
 ./scripts/guampy help
 ./scripts/guampy preflight
-./scripts/guampy bootstrap --dir "$HOME/.cache/guampy/toolchains" --download
+./scripts/guampy bootstrap --dir "$HOME/.cache/guampy/toolchains" \
+  --sdk-dir "$HOME/.cache/guampy/android-sdk" --download
 ./scripts/guampy doctor --json
 ```
 
-`bootstrap` downloads and verifies checksum-pinned Go, Android NDK, and Zig
-archives only when `--download` is supplied. It extracts only the verified Zig
-archive; Go and NDK archives are left intact for explicit build inputs. It
-does not compile code, access ADB, or change the device. `doctor` does not invoke ADB unless an
-explicit `--adb PATH` is supplied. The unified commands delegate to existing
+`bootstrap` downloads and verifies Go 1.22.11 and 1.26.4, Android NDK r21e,
+Zig 0.13.0, Android Clang r383902b, and Magisk ONDK r29.3 only when
+`--download` is supplied. It extracts each verified archive and checks its
+version marker. The SDK path is a minimal NDK package root, not a full Android
+Studio installation. Bootstrap does not compile code, access ADB, or change the
+device. `doctor` does not invoke ADB unless an explicit `--adb PATH` is
+supplied. The unified commands delegate to existing
 scripts. The canonical host dependency list is
 [`manifests/host-dependencies.tsv`](manifests/host-dependencies.tsv), and the
 machine-readable Moto G9 Play profile is
@@ -37,33 +40,54 @@ standard archive/hash tools. The original host distribution and exact GCC and
 binutils package versions were not recorded. That host package set remains a
 reproducibility variable.
 
-`manifests/host-dependencies.tsv` is the concise dependency manifest. The
-`scripts/guampy preflight [--json]` command checks the host and available
-commands. `scripts/guampy bootstrap --dir PATH --download` fetches and verifies
-Go 1.22.11, Go 1.26.4, Android NDK r21e, and Zig 0.13.0; without `--download`, it
-checks a cache without network access. Extract the verified Go and NDK archives
-into a fresh local toolchain directory before using their binaries:
+`manifests/host-dependencies.tsv` is the concise dependency manifest. Install
+the Ubuntu 22.04 package set before continuing; package names are in
+[`manifests/ubuntu-22.04-packages.txt`](manifests/ubuntu-22.04-packages.txt):
 
 ```sh
-CACHE="$HOME/.cache/guampy/toolchains"
-TOOLS="$PWD/build/toolchains"
-mkdir -p "$TOOLS/go1.22.11" "$TOOLS/go1.26.4" "$TOOLS/ndk"
-tar -xzf "$CACHE/go1.22.11.linux-amd64.tar.gz" --strip-components=1 -C "$TOOLS/go1.22.11"
-tar -xzf "$CACHE/go1.26.4.linux-amd64.tar.gz" --strip-components=1 -C "$TOOLS/go1.26.4"
-unzip -q "$CACHE/android-ndk-r21e-linux-x86_64.zip" -d "$TOOLS/ndk"
-"$CACHE/zig-0.13.0/zig" version
+grep -vE '^(#|$)' manifests/ubuntu-22.04-packages.txt \
+  | xargs -r sudo apt-get install -y
 ```
 
-The Go and NDK archive hashes are checked by bootstrap before the files are
-placed in the cache. Do not reuse an existing extraction directory.
+Run `sudo apt-get update` first if the package index is stale. These are
+current package prerequisites, not recovered historical version pins.
+`preflight` reports missing commands without installing packages. The
+`scripts/guampy preflight [--json]` command checks the host and available
+commands. A full, isolated acquisition uses:
 
-The Clang archive checksum is known but
-its original acquisition URL was not captured. Zig 0.13.0 is fetched from
+```sh
+./scripts/guampy bootstrap --dir "$PWD/build/toolchains" \
+  --sdk-dir "$PWD/build/android-sdk" --download
+GO_BOOTSTRAP="$PWD/build/toolchains/installed/go-1.22.11"
+GO_NETD="$PWD/build/toolchains/installed/go-1.26.4"
+CLANG_BIN="$PWD/build/toolchains/installed/clang-r383902b/bin"
+NDK_R21E="$PWD/build/android-sdk/ndk/21.4.7075529"
+MAGISK_ONDK="$PWD/build/android-sdk/ndk/magisk"
+ZIG="$PWD/build/toolchains/installed/zig-0.13.0/zig"
+```
+
+Bootstrap refuses an existing extraction with a mismatching version marker.
+The Go 1.22.11 archive is the stock host bootstrap used to build the separately
+patched Go 1.22.11 runtime toolchain. Go 1.26.4 builds `guamp-netd`. Both Go
+archive hashes match the official Go download index. Magisk's pinned `build.py`
+constructs the ONDK URL from tag `r29.3`; the official Linux release asset
+digest is pinned and the extracted `ONDK_VERSION` is checked. ONDK supplies
+the Rust compiler and Cargo used by the Magisk native build, so no separate
+host Rust install is needed.
+
+The original workspace Clang tarball hash is preserved as historical evidence,
+but its URL was not retained. Bootstrap instead fetches the official AOSP
+Gitiles archive at immutable source commit
+`0e9e7035bf8ad42437c6156e5950eab13655b26c` and verifies its separately recorded
+SHA-256. The extracted compiler identifies as Clang 11.0.2 based on r383902b.
+Compared with the installed workspace tree, all files and modes matched except
+`bin/remote_toolchain_inputs`, a remote-build metadata list; the compiler,
+linker, headers, and libraries matched. This replacement is the validated
+build input; it is not claimed to be byte-identical to the historical tarball.
+Zig 0.13.0 is fetched from
 `ziglang.org` and checked against the official
 [Zig release index](https://ziglang.org/download/index.json) SHA-256 recorded
-in `manifests/versions.tsv`. This verifies the official release archive, but
-does not prove it matches the original workspace archive byte-for-byte. The
-ONDK r29.3 historical archive checksum remains unavailable.
+in `manifests/versions.tsv`.
 
 ## Build order
 
@@ -121,9 +145,9 @@ one functional Go source change: `net` reads the Android resolver at
 patch and build helper:
 
 ```sh
-GUAMP_GO_ARCHIVE=/downloads/go1.22.11.linux-amd64.tar.gz \
+GUAMP_GO_ARCHIVE="$PWD/build/toolchains/go1.22.11.linux-amd64.tar.gz" \
 GUAMP_GO_WORK="$PWD/build/go-runtime" \
-GOROOT_BOOTSTRAP="$(go env GOROOT)" \
+GOROOT_BOOTSTRAP="$PWD/build/toolchains/installed/go-1.22.11" \
 ./scripts/build-runtime-go-toolchain.sh
 ```
 
@@ -133,16 +157,19 @@ containerd, and shim artifacts from the device contain this resolver path.
 Runc does not contain it because its linked code does not use that resolver;
 its recovered build used stock Go 1.22.11.
 
-For `guamp-netd`, install Go 1.26.4 and verify its archive checksum from the
-manifest, then build the ARM64 binary:
+For `guamp-netd`, bootstrap Go 1.26.4 and build to a new output path:
 
 ```sh
-GUAMP_NETD_GO=/opt/go1.26.4/bin/go ./scripts/build-guamp-netd.sh
+GUAMP_NETD_GO="$PWD/build/toolchains/installed/go-1.26.4/bin/go" \
+GUAMP_NETD_OUT="$PWD/build/runtime/guamp-netd" \
+./scripts/build-guamp-netd.sh
 ```
 
-The installed netd binary records `vcs.modified=true`; the complete historical
-source diff and build command have not yet been recovered. A clean build is a
-source validation, not proof of byte equality with that installed binary.
+The installed netd binary records `vcs.modified=true`; its complete historical
+source diff and command are still unknown. The alpha.3 clean-room run built the
+pinned public source as ARM64 with this command shape; the hash is recorded in
+`docs/reproducibility/HOST-VALIDATION.json`. This does not prove byte equality
+with the installed binary.
 
 ## Kernel build
 
@@ -164,7 +191,9 @@ revision `b397f81060ce6d701042b782172ed13bee898b79`) and Android NDK r21e
 21.4.7075529. Their archive SHA-256 values are in `manifests/versions.tsv`.
 Kbuild used `ARCH=arm64 LLVM=1 CC=clang`, host GCC/G++, ARM64 and compat cross
 prefixes, the NDK `aarch64-linux-android-ld`, Python 3, and `LOCALVERSION=+`.
-Exact host GCC/binutils versions remain unknown.
+Exact historical host GCC/binutils versions remain unknown. The clean-room
+Ubuntu 22.04.5 WSL2 versions are recorded in
+`docs/reproducibility/HOST-VALIDATION.json`.
 
 ```sh
 GUAMP_KERNEL_SRC=/src/kernel \
@@ -290,13 +319,11 @@ GUAMP_RUNTIME_OUT="$PWD/build/runtime" \
 ./scripts/build-runtime-components.sh
 ```
 
-The clean build reproduced the installed `dockerd` hash exactly. Containerd
-and shim match the recorded version, source revision, tags, architecture,
-CGO mode, and resolver patch, but their hashes still differ from the device.
-Runc's public source patch matches the functional installed code, but its clean
-build hash also differs. These remaining binary differences have not been
-isolated to exact build/link inputs; no missing functional source delta was
-found in the audited trees.
+The alpha.3 clean-room run built each runtime artifact from fresh pinned source
+and toolchain inputs. Hashes and the explicit Moby build-time value are in
+`docs/reproducibility/HOST-VALIDATION.json`. The differences from device hashes
+are not evidence of byte identity or a functional incompatibility; no new
+runtime was installed on hardware.
 
 The static ARM64 libseccomp workflow is
 `scripts/build-libseccomp-arm64.sh`. It checks libseccomp v2.5.6 and Zig
@@ -355,19 +382,21 @@ identical artifacts.
 
 ## Dropbear and runtime staging
 
-Dropbear is built separately from the Android NDK. Place these four inputs in
-`networking/guamp-netd/deploy/ssh/source/`: `dropbear-2026.95.tar.bz2`, its
-`.asc` signature, the upstream `SHA256SUM.asc`, and `dropbear-key-2015.asc`.
-Obtain them from the official release site and verify the included upstream
-signatures. Then run:
+Dropbear is built separately from the Android NDK. Fetch and verify the signed
+upstream archive, checksum list, and signing key into a new source directory:
 
 ```sh
-GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+GUAMP_DROPBEAR_SOURCE_DIR="$PWD/build/dropbear-source" \
+./scripts/guampy build dropbear-source
+GUAMP_ANDROID_NDK="$PWD/build/android-sdk/ndk/21.4.7075529" \
+GUAMP_DROPBEAR_SOURCE_DIR="$PWD/build/dropbear-source" \
+GUAMP_DROPBEAR_OUT_DIR="$PWD/build/ssh/bin" \
 ./networking/guamp-netd/deploy/ssh/build-dropbear.sh
 ```
 
-The builder outputs `dropbear`, `dropbearkey`, `scp`, and
-`guamp-ssh-password` under `networking/guamp-netd/deploy/ssh/bin/`. It also
+By default, the builder outputs `dropbear`, `dropbearkey`, `scp`, and
+`guamp-ssh-password` under `networking/guamp-netd/deploy/ssh/bin/`; set
+`GUAMP_DROPBEAR_OUT_DIR` to keep output in the disposable build workspace. It also
 uses the Android compatibility, configurable administrative alias, and
 password-auth patches in that directory. `root` remains the recovery login;
 an alias is disabled until the operator explicitly configures it on-device.
@@ -380,29 +409,36 @@ archive signature, and all 20 signed patch files against the pinned Chet Ramey
 key fingerprint. Use the NDK r21e convention already used for Dropbear:
 
 ```sh
-GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+GUAMP_ANDROID_NDK="$PWD/build/android-sdk/ndk/21.4.7075529" \
+GUAMP_SSH_BIN_OUT_DIR="$PWD/build/ssh/bin" \
 GUAMP_BUILD_DIR="$PWD/build/bash-5.3p20-aarch64" \
+GUAMP_BASH_SOURCE_DIR="$PWD/build/bash-source" \
 ./networking/guamp-netd/deploy/ssh/build-bash.sh
 ```
 
-The output is `networking/guamp-netd/deploy/ssh/bin/bash`. The builder refuses
+By default the output is `networking/guamp-netd/deploy/ssh/bin/bash`; set
+`GUAMP_SSH_BIN_OUT_DIR` for a disposable workspace. The builder refuses
 an existing build directory and checks the AArch64 ELF and bundled Readline
 linkage. It uses `-O1` with `_FORTIFY_SOURCE=2`, stack protection, and linker
 hardening because NDK r21e Clang 9 crashes in Readline `histexpand.c` with
 FORTIFY at `-O2`; the failure was isolated to the compiler optimization level.
-It does not install on a device. The source cache is local under
-`networking/guamp-netd/deploy/ssh/source/bash-5.3/` and is not a public source
-dependency. `bash` remains optional in staging so the Android shell fallback
+It does not install on a device. The default source cache is local under
+`networking/guamp-netd/deploy/ssh/source/bash-5.3/`; clean builds set
+`GUAMP_BASH_SOURCE_DIR` to an empty workspace directory. `bash` remains optional
+in staging so the Android shell fallback
 continues to work if the binary is absent.
 
 Build the small Android login-shell launcher with the same NDK r21e toolchain:
 
 ```sh
-GUAMP_ANDROID_NDK=/opt/android-ndk-r21e \
+GUAMP_ANDROID_NDK="$PWD/build/android-sdk/ndk/21.4.7075529" \
+GUAMP_SSH_BIN_OUT_DIR="$PWD/build/ssh/bin" \
+GUAMP_BUILD_DIR="$PWD/build/shell-launcher" \
 ./networking/guamp-netd/deploy/ssh/build-shell-launcher.sh
 ```
 
-It writes `networking/guamp-netd/deploy/ssh/bin/guampy-shell`, verifies the
+By default it writes `networking/guamp-netd/deploy/ssh/bin/guampy-shell`; set
+`GUAMP_SSH_BIN_OUT_DIR` to choose another output directory. It verifies the
 AArch64 ELF and system library dependencies, and normalizes Dropbear's
 login-shell argument form before starting Bash.
 
@@ -482,27 +518,28 @@ reboot, change SELinux, or install files on a device.
 
 ## Magisk, boot image, and overlay
 
-Magisk v30.6 is pinned and its three source changes are represented by
-`deploy/magisk/patches/0001-guamp-magisk-boot-compat.patch`. Build native
-targets from the pinned recursive source using Magisk's `build.py` workflow.
-`build.py ndk` obtains Magisk's ONDK package; its exact package identity was
-not retained locally, so record and verify its checksum before claiming a
-pinned environment. For a clean source checkout:
+Magisk v30.6 is pinned. The three device behavior changes are represented by
+`0001-guamp-magisk-boot-compat.patch`; `0002-magisk-build-python-compat.patch`
+changes one f-string to equivalent `os.pathsep.join` syntax so the pinned
+upstream `build.py` parses on Ubuntu 22.04's Python 3.10 as well as Python 3.12.
+Build native targets from the pinned recursive source using the bundled ONDK
+compiler. Do not run Magisk's `build.py ndk`: it deletes/replaces its NDK path
+and downloads outside Guampy's checksum gate. The unified bootstrap installs
+the verified ONDK at `$ANDROID_SDK_ROOT/ndk/magisk`. For a clean source checkout:
 
 ```sh
 GUAMP_MAGISK_SRC=/src/magisk ./scripts/apply-magisk-patch.sh
-cd /src/magisk
-ANDROID_HOME=/opt/android-sdk /path/to/python3.12 build.py ndk
-cd /path/to/guampy
+./scripts/guampy bootstrap --dir /opt/guampy/toolchains \
+  --sdk-dir /opt/android-sdk --download
 GUAMP_MAGISK_SRC=/src/magisk \
 GUAMP_ANDROID_SDK_ROOT=/opt/android-sdk \
-GUAMP_PYTHON=/path/to/python3.12 \
 ./scripts/build-magisk-native.sh
 ```
 
 No Magisk APK, private firmware, boot image, or private key is included here.
 
-The v5 boot image was reproduced with Magisk v30.6 `magiskboot repack` using
+The v5 boot image was reproduced with the host x86_64 Magisk v30.6
+`magiskboot repack` binary using
 the privately supplied base image and final kernel, ramdisk, and DTB.
 `scripts/repack-guamp-boot.sh` automates that operation, refuses to overwrite
 the output, unpacks it, and compares all three components byte-for-byte. On

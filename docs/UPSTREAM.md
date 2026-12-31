@@ -35,14 +35,20 @@ the integration adds no Android binary dependency.
 
 ## Toolchains observed
 
-- Kernel source is a Motorola Qualcomm Android kernel tree at the commit above. The source workspace contained an Android NDK r21e and Clang archive `clang-r383902b.tar.gz` (SHA-256 `43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce`).
+- Kernel source is a Motorola Qualcomm Android kernel tree at the commit above. The original workspace contained Android NDK r21e and a Clang r383902b archive with SHA-256 `43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce`; the original URL was not recovered. Bootstrap uses the official AOSP Gitiles archive at immutable commit `0e9e7035bf8ad42437c6156e5950eab13655b26c`, SHA-256 `540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169`. The extracted files match the workspace toolchain except `bin/remote_toolchain_inputs`, a metadata list.
 - Dropbear script targets Android API 30 / ARM64 using NDK r21e. The NDK archive in the source workspace had SHA-256 `ad7ce5467e18d40050dc51b8e7affc3e635c85bd8c59be62de32352328ed467e`.
 - Bash targets Android API 30 / ARM64 with the same NDK r21e compiler convention. Its GNU Readline 8.3 copy is built into Bash; no separate readline runtime library is required.
 - Go 1.22.11 Linux amd64 archive observed in the source workspace had SHA-256 `0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991`.
 - The installed `guamp-netd` build metadata reports Go 1.26.4. Its official Linux amd64 archive SHA-256 is recorded in `docs/reproducibility/CHECKSUMS.sha256`; this is a separate toolchain from the one observed for Moby, containerd, and runc.
 - The runc static cross-compiler wrapper called Zig 0.13.0 and targeted `aarch64-linux-musl`. The original workspace archive digest was not preserved. The current bootstrap pins the official Linux x86_64 archive SHA-256 from Zig's release index; this verifies the named upstream archive and does not claim historical byte identity. Set `GUAMP_RUNC_CC` explicitly and record the compiler in build provenance.
 
-These checksums record observed local inputs; the archives themselves are excluded. Obtain toolchains from their official distributors and verify checksums independently before use. The kernel build's full environment, vendor source availability, and module signing inputs are not fully reconstructible from this repository alone.
+Historical archive evidence is distinguished from checksums established from
+official upstream release metadata. The archives themselves are excluded.
+`scripts/guampy bootstrap --download` performs those pinned checks before
+extraction. The full pinned component source set now builds on the documented
+Ubuntu 22.04/WSL2 host. Exact historical system-package versions remain
+unknown, and device-matched firmware, VINTF, and OEM trust inputs stay private
+operator inputs for any deployment.
 
 
 ## Additional vendor inputs
@@ -74,4 +80,4 @@ These are the repositories configured in the inspected source worktrees or the p
 | GNU Bash and Readline | [GNU Bash releases and signed patches](https://ftp.gnu.org/gnu/bash/) |
 | bash-completion | [bash-completion releases](https://github.com/scop/bash-completion/releases) |
 
-The local Clang archive's SHA-256 is recorded, but its exact original download URL was not captured. Google's AOSP Gitiles contains the `clang-r383902b` prebuilt directory on Android 11 branches; use that official source and verify the archive hash before accepting it. The exact Android vendor tree manifest and firmware source also remain unresolved; do not infer them from these component repository links.
+The pinned Magisk `build.py` at `ccb264f33aa245aba26a9b2508a54c40041eb46e` constructs the ONDK r29.3 Linux URL. The GitHub release API reports its asset SHA-256 as `4e1a1ea10d675593621ae755a3fcc79f9a839fff0b24ef74870844fd5a025e7f`; bootstrap verifies that digest and `ONDK_VERSION`. The aggregate Android vendor manifest and firmware source remain unknown; the listed component repositories are independently pinned and must not be treated as a recovered aggregate manifest.

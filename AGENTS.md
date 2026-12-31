@@ -15,6 +15,14 @@ agent constraints and recovered build behavior.
 - `examples/stacks/`: optional Compose examples, with user-supplied secrets.
 - `scripts/`: host-side build and source verification helpers.
 
+The current host-side clean build was exercised from fresh pinned sources and
+verified toolchains; see `docs/reproducibility/HOST-VALIDATION.json` and the
+matrix. Do not use ignored generated files that may exist in another checkout.
+Use `scripts/guampy build dropbear-source` before `build dropbear`; use
+`GUAMP_*_OUT` variables to keep artifacts outside source directories. There is
+no one-command `build all`; follow the canonical dependency order in
+`BUILDING.md`.
+
 ## Source and build rules
 
 Use clean source trees at the immutable commits in `manifests/versions.tsv`; do not build from an untracked original workspace or rely on its caches. Verify toolchain checksums before extraction. Keep build output outside source directories, preferably in a caller-selected build directory. Do not use local absolute host paths or temporary directories as persistent inputs, or `latest` tags in committed instructions. Do not commit compiled binaries, firmware, boot images, modules, private signing keys, device backups, container state, or secrets.
@@ -48,6 +56,9 @@ Kernel config and signing rules:
   CONFIG variables that are not present in `.config`.
 - Keep generated kernel/module signing keys in the external build directory.
   Never copy them into the repository, a public package, or a support log.
+  The signing workflow verifies SHA-512 metadata, vermagic, and detached PKCS#7
+  signatures against the matching public build certificate. Preserve that
+  verification and do not accept `modinfo` output alone as cryptographic proof.
 - `CONFIG_MODULE_SIG_FORCE=y`; every external module must be signed with the
   matching kernel build key. The operator supplies any OEM certificate bundle
   needed to trust modules from compatible firmware. Never publish private

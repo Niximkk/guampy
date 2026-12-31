@@ -18,7 +18,7 @@ state are intentionally absent.
 | Dropbear | The active command is built by `guamp-ssh.sh`; WLAN and loopback binds are derived at runtime, and tailnet publication forwards to Android loopback. No private host key or password data is included. |
 | Docker CLI | Device reports Docker CLI 27.5.1, GitCommit `9f9e405`; tag resolves to full source commit `9f9e4058019a37304dc6572ffcbb409d529b59d8`. The local Docker static archive matches the official aarch64 release URL/hash, and its extracted `docker` binary SHA-256 `3e2d3307e386e59268ab1b17c195f5f224b7c616f06c553d22c0d10f90e5e618` matches the device. A checksum-verified fetch script now reproduces it without compiling. |
 | Compose CLI | Device reports Compose v2.32.4, Go 1.22.10, Docker CLI dependency v27.4.0; source tag resolves to `ef1931c8de74c96a01f5b9541f893ba6ed0d7a19`. Official Linux aarch64 release asset, device extraction, and preserved backup all hash to `0c4591cf3b1ed039adcd803dbbeddf757375fc08c11245b0154135f838495a2f`. A checksum-verified fetch script now reproduces it. |
-| Magisk | The three tracked changes in the v30.6 source tree exactly reverse-apply from the public patch. Recursive clean acquisition, patch, and native build scripts are present; ARM64 Magisk, magiskinit, magiskboot, and magiskpolicy targets compiled successfully using ONDK r29.3. Its archive checksum was not recovered. |
+| Magisk | The three device behavior changes in v30.6 are represented by the public patch. Recursive clean acquisition, patch, and native build scripts are present; ARM64 Magisk, magiskinit, magiskboot, and magiskpolicy targets compiled in the alpha.3 clean-room run using checksum-verified ONDK r29.3. The original download event was not recovered; the replacement official asset digest is recorded in `HOST-VALIDATION.json`. |
 | SELinux and boot | The functional device was observed with SELinux Enforcing and persistent automatic service recovery after reboot. The user unlocked the device to enable ADB, so pre-unlock startup is not proven. The recovered build investigation did not reboot, flash, or write to the device. |
 
 ## Kernel, vendor modules, and boot inputs
@@ -34,7 +34,7 @@ state are intentionally absent.
 | Module signer trust | The config has `CONFIG_MODULE_SIG_FORCE=y`, `CONFIG_MODULE_SIG_ALL=y`, SHA-512. Kernel build output shows Kbuild generates its own signer. The private backup PEM is a public certificate bundle (not a private key) whose fingerprint differs from the generated build signer; it is not Motorola firmware material to publish. A compatible build must receive any required vendor trust certificates from the operator. New modules must be signed with the new kernel's matching build key using that kernel tree's `scripts/sign-file`. |
 | Magisk overlay and boot | Read-only boot ramdisk inspection recovered the installed `overlay.d/vendor/lib/modules/*.ko` and matching VINTF matrix layout; read-only mount data showed Magisk tmpfs mounts for each module. `scripts/build-magisk-ramdisk-overlay.sh` creates and extracts back each newly signed module and matrix for byte checks. A local test overlay containing all 51 fresh modules passed those checks using `magiskboot` built from the clean pinned Magisk checkout. The exact `magiskboot repack` procedure is validated: the private v5 input re-created the existing boot hash exactly; a local repack with the fresh kernel/ramdisk/DTB re-extracted those three components byte-identically. Base firmware, VINTF matrix, and DTBO/vbmeta deployment relationship remain private/operator inputs. |
 
-## Build comparison
+## Earlier binary comparison
 
 Two clean runtime builds using the recovered custom Go toolchain produced
 identical hashes for all four outputs. `dockerd` matches the installed device
@@ -45,8 +45,10 @@ exact remaining build/link inputs remain unknown.
 
 The installed ARM64 `guamp-netd` metadata reports Go 1.26.4, CGO disabled,
 trimpath, and `vcs.modified=true`; its exact final source delta is still not
-reconstructed from source history. The clean source builds and unit/race/vet
-results from the first stage do not establish byte equality with the device.
+reconstructed from source history. The alpha.3 clean-room build compiled the
+public source as ARM64, but does not establish byte equality with the device.
+Current clean-room artifact hashes and results supersede earlier clean-build
+hashes in `RUNTIME-BINARY-AUDIT.md` and are recorded in `HOST-VALIDATION.json`.
 
 ## Tests and boundaries
 
