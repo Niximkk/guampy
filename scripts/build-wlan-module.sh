@@ -57,7 +57,7 @@ ulimit -s 65536 || {
     exit 1
 }
 
-make -j8 \
+make -j"${GUAMP_BUILD_JOBS:-8}" \
     -C "$SRC" \
     O="$OUT" \
     M="$WLAN" \

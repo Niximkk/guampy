@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || {
   echo "error: pinned host toolchains require Linux x86_64 (native Linux or WSL2)" >&2
@@ -62,11 +63,15 @@ fetch_verify() {
 }
 
 install_tar_gz() {
-  local archive=$1 dest=$2 expected_version=$3 version_cmd=$4 version_arg=${5:-} strip_components=${6:-1} tmp parent got
+  local archive=$1 dest=$2 expected_version=$3 version_cmd=$4 version_arg=${5:-} strip_components=${6:-1} expected_tree=${7:-} tmp parent got tree
   if [[ -d $dest ]]; then
     if [[ -n $version_arg ]]; then got=$("$dest/$version_cmd" "$version_arg" 2>&1 | head -n 1 || true)
     else got=$("$dest/$version_cmd" 2>&1 | head -n 1 || true); fi
     [[ $got == "$expected_version" ]] || { echo "error: existing toolchain at $dest reports '$got', expected '$expected_version'" >&2; return 3; }
+    if [[ -n $expected_tree ]]; then
+      tree=$(python3 "$ROOT/scripts/hash-tree.py" "$dest")
+      [[ $tree == "$expected_tree" ]] || { echo "error: existing toolchain tree at $dest has digest $tree, expected $expected_tree" >&2; return 3; }
+    fi
     echo "INSTALLED $dest ($got)"
     return 0
   fi
@@ -78,6 +83,13 @@ install_tar_gz() {
   if [[ $got != "$expected_version" ]]; then
     echo "error: extracted archive at $archive reports '$got', expected '$expected_version'" >&2
     rm -rf -- "$tmp"; return 3
+  fi
+  if [[ -n $expected_tree ]]; then
+    tree=$(python3 "$ROOT/scripts/hash-tree.py" "$tmp")
+    if [[ $tree != "$expected_tree" ]]; then
+      echo "error: extracted toolchain tree has digest $tree, expected $expected_tree" >&2
+      rm -rf -- "$tmp"; return 3
+    fi
   fi
   if ! mv -- "$tmp" "$dest"; then rm -rf -- "$tmp"; return 3; fi
   echo "INSTALLED $dest ($got)"
@@ -141,8 +153,19 @@ if selected zig-0.13.0; then
   else status=$?; fi
 fi
 if selected clang-r383902b; then
-  if fetch_verify clang-r383902b.tar.gz https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/0e9e7035bf8ad42437c6156e5950eab13655b26c/clang-r383902b.tar.gz 540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169; then
-    install_tar_gz "$cache/clang-r383902b.tar.gz" "$cache/installed/clang-r383902b" 'Android (6573524 based on r383902b) clang version 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)' bin/clang --version || status=$?
+  clang_archive="$cache/clang-r383902b.tar.gz"
+  clang_url=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/0e9e7035bf8ad42437c6156e5950eab13655b26c/clang-r383902b.tar.gz
+  if [[ ! -f $clang_archive && $download -eq 1 ]]; then
+    command -v curl >/dev/null || { echo "error: curl required for --download" >&2; status=3; }
+    if [[ $status -eq 0 ]]; then
+      clang_tmp="$clang_archive.part.$$"
+      if curl --fail --location --retry 3 --output "$clang_tmp" "$clang_url"; then mv -- "$clang_tmp" "$clang_archive"; else rm -f -- "$clang_tmp"; status=3; fi
+    fi
+  fi
+  if [[ ! -f $clang_archive ]]; then
+    echo "MISSING $clang_archive (run with --download)" >&2; status=3
+  elif install_tar_gz "$clang_archive" "$cache/installed/clang-r383902b" 'Android (6573524 based on r383902b) clang version 11.0.2 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)' bin/clang --version 0 739e58dbc58cbec2ab4e13d80ea4ee2074e831c746fbcde94a2e520a87888e6d; then
+    echo "VERIFIED clang-r383902b extracted-tree digest (Gitiles archive wrapper bytes are not stable)"
   else status=$?; fi
 fi
 if selected ondk-r29.3; then

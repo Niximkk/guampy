@@ -14,6 +14,8 @@ Commands:
                                Read-only host/device inventory. Device access is opt-in via --adb.
   validate                     Run repository checks that do not build or touch a device.
   validate-stage PATH          Validate a host-side staging tree and SHA256SUMS.
+  build all --config PATH [--dry-run]
+                               Build the complete host artifact set with verified resumability.
   build COMPONENT              Delegate to an existing pinned component build/fetch script.
   stage --help                 Show staging prerequisites; staging writes only to the host.
 
@@ -34,7 +36,8 @@ case "$cmd" in
     if ! bash -n "$ROOT"/scripts/*.sh "$ROOT/scripts/guampy" "$ROOT/scripts/zig-aarch64-linux-musl-cc"; then echo "validation failed: shell syntax" >&2; exit 4; fi
     if ! python3 -m json.tool "$ROOT/devices/motorola/guamp/profile.json" >/dev/null ||
        ! python3 -m json.tool "$ROOT/networking/guamp-netd/config.example.json" >/dev/null ||
-       ! python3 -m json.tool "$ROOT/networking/guamp-netd/config.manual.example.json" >/dev/null; then
+       ! python3 -m json.tool "$ROOT/networking/guamp-netd/config.manual.example.json" >/dev/null ||
+       ! python3 -m json.tool "$ROOT/config/build-all.example.json" >/dev/null; then
       echo "validation failed: JSON syntax" >&2; exit 4
     fi
     if ! python3 - "$ROOT" <<'PY'
@@ -44,11 +47,18 @@ for path in (root/'scripts').glob('*.py'):
     ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
 PY
     then echo "validation failed: Python syntax" >&2; exit 4; fi
+    if ! (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_build_all.py'); then
+      echo "validation failed: build orchestrator tests" >&2; exit 4
+    fi
     if ! (cd "$ROOT/networking/guamp-netd" && go test ./...); then echo "validation failed: Go tests" >&2; exit 4; fi
     if ! git -C "$ROOT" diff --check HEAD --; then echo "validation failed: whitespace" >&2; exit 4; fi
     echo "Host-side repository validation passed. No build or device access performed."
     ;;
   build)
+    if [[ ${1:-} == all ]]; then
+      shift
+      exec python3 "$ROOT/scripts/build_all.py" "$@"
+    fi
     component=${1:-}; [[ $# -le 1 ]] || die_usage "build accepts one component"
     case "$component" in
       netd) exec "$ROOT/scripts/build-guamp-netd.sh" ;;
@@ -75,6 +85,7 @@ PY
       --help|"")
         cat <<'EOF'
 Usage: scripts/guampy build COMPONENT
+       scripts/guampy build all --config PATH [--dry-run]
 Components: sources, patches, magisk-patch, runtime-go, netd, docker-cli, docker-compose,
 kernel, motorola-modules, audio-modules, wlan-module, sign-modules,
 libseccomp, runtime, dropbear-source, dropbear, bash, shell-launcher, magisk-native,

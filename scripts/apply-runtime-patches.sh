@@ -8,6 +8,10 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 apply() {
     repo=$1
     patch=$2
+    if git -C "$repo" apply --reverse --check "$patch" >/dev/null 2>&1; then
+        echo "already applied: $patch"
+        return
+    fi
     git -C "$repo" apply --check "$patch"
     git -C "$repo" apply "$patch"
 }

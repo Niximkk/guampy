@@ -1,0 +1,12 @@
+{
+  "workspace": "../guampy-build",
+  "jobs": 8,
+  "download_toolchains": true,
+  "build_time": "2026-12-31T00:00:00Z",
+  "private_inputs": {
+    "base_boot": "",
+    "base_dtb": "",
+    "vintf_matrix": "",
+    "system_trusted_keys": ""
+  }
+}

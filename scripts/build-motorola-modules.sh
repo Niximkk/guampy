@@ -32,7 +32,7 @@ build_module() {
     echo
     echo "===== [$COUNT/21] $name ====="
 
-    make -j8 \
+    make -j"${GUAMP_BUILD_JOBS:-8}" \
         -C "$SRC" \
         O="$OUT" \
         M="$path" \
