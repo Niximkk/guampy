@@ -6,7 +6,76 @@ All notable changes to Guampy are documented here. This project follows
 experimental and do not imply compatibility beyond the hardware profile
 explicitly listed in the release notes.
 
-## [Unreleased]
+## [0.1.0-alpha.4] - 2026-12-31
+
+### Added
+
+- Alpha.4 development deployment commands for sanitized read-only device
+  inventory, alpha.3 artifact verification, deterministic plans, backup
+  planning, local validation, and fixture-only transaction/recovery simulation.
+- Versioned inventory, artifact report, plan, approval, backup, and journal
+  schemas. Device/firmware compatibility blockers remain explicit and
+  non-overridable.
+- Fixture transactions bind source and expected target metadata, validate
+  journal transitions, preserve drifted data during recovery, and require an
+  initialized private workspace plus plan-bound approval at the API boundary.
+
+### Changed
+
+- Artifact verification requires the complete ordered 16-stage alpha.3
+  manifest, validates file modes and symlinks, checks ARM64 ELF metadata for
+  staged native binaries/modules, and verifies kernel/module signer linkage
+  where the build outputs provide the required evidence.
+- The guamp firmware family remains unchanged but is marked provenance
+  unresolved. Live properties previously collected from the reference device
+  did not match it, so real plans fail closed rather than normalizing the
+  expected value.
+- Plan JSON rejects duplicate keys and non-finite numbers. Atomic host-file
+  publication uses unique exclusive temporary files; fixture backups verify
+  nested permissions, checksums, and an external digest anchor. These controls
+  do not provide authenticity against a privileged or same-user attacker.
+- Installation and recovery documentation now distinguishes historical
+  component rollout evidence, host build evidence, fixture simulation, and
+  unvalidated hardware procedures.
+- Module verification now requires 51 distinct, single-link regular files
+  recorded in the signed vendor module stage. Nested or non-canonical fixture
+  replacement targets are rejected before transaction setup; recovery records
+  filesystem errors as blocked and can resume after the obstruction is removed.
+- Deployment copies of kernel modules now have DWARF/debug sections removed
+  before they are signed. Debug-rich unsigned module outputs remain available
+  in the private build workspace. The generated boot image is structurally
+  checked as Android boot header v2 and compared with qualified partition
+  capacity evidence.
+- A read-only alpha.3 re-attestation command records the original manifest
+  digest and hash results separately from currently observed file metadata.
+
+### Limitations
+
+- Real runtime replacement, device backup reads, boot/kernel/partition writes,
+  slot changes, reboot, and real recovery are disabled. Fixture simulations
+  do not validate Android SELinux labels, live Docker data consistency,
+  service quiescence, or physical recovery.
+- The sanitized inventory does not collect a unique hardware serial. Plan
+  binding is to reviewed device state/profile evidence, not a unique hardware
+  identity; a separate device-bound confirmation is required before any future
+  apply capability.
+- Firmware/package provenance, installed module signer trust, historical
+  boot-image partition binding, and an independent tested recovery path remain
+  unresolved. No fresh alpha.3 artifact has been installed on hardware.
+- The historical alpha.3 boot image is 118,956,032 bytes and exceeds the
+  previously observed 100,663,296-byte boot partition by 18,292,736 bytes. Do
+  not flash it to that partition. Alpha.3 host build and repack validation did
+  not establish deployment compatibility. No optimized replacement image was
+  generated or hardware-tested during alpha.4 remediation.
+- Legacy re-attestation reports current stage-path observations but does not
+  reject every extra stage output record. Its schema-v1 manifest is unsigned;
+  the report is not authenticated build provenance.
+- Module signing's signed-input guard relies on the host `modinfo` executable
+  accurately reporting signer metadata. The build-cache migration helper
+  resolves OpenSSL through `PATH`; final deployment artifact verification uses
+  its fixed trusted verifier. The host build environment is assumed trusted.
+- Fixture crash tests cover selected process termination boundaries, not
+  physical power loss or storage-controller cache loss.
 
 ## [0.1.0-alpha.3] - 2026-12-31
 
@@ -174,7 +243,8 @@ explicitly listed in the release notes.
   boot image repack. Fresh kernel, modules, and boot image were not installed
   on the device.
 
-[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.3...HEAD
+[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.4...HEAD
+[0.1.0-alpha.4]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.1

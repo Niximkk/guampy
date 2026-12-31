@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 # Repack an already Magisk-patched boot image from verified build outputs.
 # This script only creates a new local image; it never accesses a device.
@@ -9,6 +10,8 @@ set -euo pipefail
 : "${GUAMP_RAMDISK_CPIO:?Set GUAMP_RAMDISK_CPIO to the prepared ramdisk.cpio}"
 : "${GUAMP_DTB:?Set GUAMP_DTB to the matching DTB}"
 : "${GUAMP_BOOT_OUT:?Set GUAMP_BOOT_OUT to a new output file path}"
+: "${GUAMP_BOOT_PARTITION_CAPACITY_BYTES:?Set this from the qualified guamp profile; unknown capacity blocks the build}"
+: "${GUAMP_BOOT_CAPACITY_EVIDENCE:?Set profile_declared, historically_observed, or freshly_observed}"
 
 for input in "$GUAMP_MAGISKBOOT" "$GUAMP_BASE_BOOT" "$GUAMP_KERNEL_IMAGE" "$GUAMP_RAMDISK_CPIO" "$GUAMP_DTB"; do
   [[ -s $input ]] || { echo "missing or empty input: $input" >&2; exit 1; }
@@ -41,6 +44,9 @@ install -m 0644 "$GUAMP_DTB" "$work/base/dtb"
   "$GUAMP_MAGISKBOOT" repack "$GUAMP_BASE_BOOT" "$work/boot.img"
 )
 [[ -s $work/boot.img ]] || { echo "magiskboot did not create boot.img" >&2; exit 1; }
+python3 "$SCRIPT_DIR/validate-android-boot.py" --image "$work/boot.img" \
+  --capacity-bytes "$GUAMP_BOOT_PARTITION_CAPACITY_BYTES" \
+  --capacity-evidence "$GUAMP_BOOT_CAPACITY_EVIDENCE"
 (
   cd "$work/result"
   "$GUAMP_MAGISKBOOT" unpack "$work/boot.img" >unpack.log 2>&1

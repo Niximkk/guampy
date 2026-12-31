@@ -1,91 +1,82 @@
-# Installation workflow
+# Installation status and evidence
 
-## Execution order and evidence classes
+## Current status
 
-Start with the host-side sequence in the root [BUILDING.md](../BUILDING.md):
-bootstrap, preflight, pinned source acquisition, component builds, validation,
-and host staging. Each command's inputs and outputs are documented at that
-step. None installs to a phone.
+There is no supported automated installation command in alpha.4. The CLI can
+collect read-only inventory, validate host artifacts, create deterministic
+plans, plan protected backups, and simulate file transactions against host
+fixtures. Real device apply and recovery remain hard-disabled. See
+[`DEPLOYMENT.md`](DEPLOYMENT.md) for exact commands and capability status.
 
-This repository records an implementation exercised on one Moto G9 Play and
-host-side clean-build/repack validation. It does not contain a generic,
-verified flash/restore procedure. Steps requiring a boot image,
-firmware-matched trust certificate, partition mapping, slot, or bootloader
-operation remain operator-reviewed device work, not an automated recipe.
+The public support scope is the Motorola Moto G9 Play (`guamp`) profile only.
+The profile's firmware-family value has unresolved provenance and did not
+match read-only properties captured from the reference device. Do not treat
+the device codename, a matching kernel release, or a historical image filename
+as proof of firmware compatibility. New real deployment plans fail closed.
 
-| Procedure | Evidence status |
+## Evidence classes
+
+| Procedure or behavior | Evidence status |
 |---|---|
-| Previously installed runtime, services, SSH shell, dynamic WLAN reconciliation, and normal post-reboot recovery on the reference Moto G9 Play | Hardware validated on that installation; startup before first unlock remains unproven. |
-| Clean source acquisition, kernel/modules compilation and signing, overlay assembly, local boot-image repack, and artifact extraction checks | Host-side builds/validation passed; fresh kernel/modules/boot image were not installed or loaded. |
-| First-time installation from a third-party clean checkout, partition writes, and generic rollback | Not validated end-to-end; requires exact firmware/bootloader evidence and human approval. |
+| Previously installed runtime, services, SSH environment, dynamic WLAN reconciliation, and normal post-reboot recovery on the reference device | Hardware validated on that installation; startup before first unlock is unproven. |
+| Operator-reported SSH access through Tailscale from a mobile phone outside the local network | Operator-reported observation; not independent validation of remote DNS, exit-node forwarding, subnet routing, or pre-unlock startup. |
+| Alpha.3 clean-source host compilation, module signing, overlay assembly, local boot repack, and artifact extraction checks | Recorded host validation; fresh kernel, modules, and boot image were not installed or loaded on hardware. |
+| Alpha.4 sanitized inventory, artifact verification, planning, and simulated backup/transaction tests | Local implementation and fixture tests; real deployment remains disabled. |
+| First-time installation, partition writes, and generic rollback | Not validated end to end. |
 
-## Recovered installation evidence
+## Historical installation evidence
 
-An earlier Containerd rollout script recovered from local development evidence
-used a Magisk-rooted Android shell, refused to proceed while Docker or
-containerd was running, copied the existing `containerd`, shim, and `ctr` into
-a persistent backup directory if absent, extracted a transferred archive into
-a temporary directory, checked its supplied SHA-256 list, set root ownership
-and executable mode, then moved the three staged files into the persistent
-runtime directory. This is evidence for that earlier component rollout only;
-it is not the current complete installation procedure, and no successful
-end-to-end rollback from that script was recorded. The current public staging
-script prepares files on the host and does not implement device transfer or
-installation.
+An earlier containerd-only rollout script used a Magisk-rooted Android shell,
+refused to proceed while Docker or containerd was running, copied the existing
+containerd, shim, and `ctr` into a persistent backup directory if absent,
+extracted a transferred archive into a temporary directory, checked a supplied
+SHA-256 list, set root ownership and executable mode, and moved the three
+staged files into the persistent runtime directory. This evidence applies
+only to those files and those prerequisites. It does not establish a safe
+full-system sequence, transaction recovery, or complete rollback.
 
-The project now automates source pinning, kernel/runtime/Magisk builds, module
-signing, runtime staging, Magisk ramdisk overlay assembly, and boot image
-repacking. These scripts create host-side artifacts only. No ADB push, Magisk
-module installation, bootloader command, flash, or reboot is automated.
+The public build pipeline compiles and stages host artifacts and repacks a
+local boot image. It does not transfer files to a device, install a Magisk
+module, write a partition, change slots, or reboot. The private base boot
+image and VINTF inputs used in the clean-room build are firmware-specific and
+must be supplied by an operator; they are not published.
 
-For a proposed new compatible Moto G9 Play installation (not end-to-end
-hardware validated):
+## Required human review before any future installation
 
-1. Identify the exact device variant and firmware. Obtain the matching private
-   boot image, DTB/DTBO/vbmeta details, VINTF compatibility matrix, and any OEM
-   module trust certificates. Do not reuse another firmware's files.
-2. Fetch pinned sources and toolchains; compile the kernel and all required
-   Motorola/QCOM modules. Sign modules with the same key that the new kernel
-   embeds. Build and audit runtime, Dropbear, and optional native Bash
-   artifacts. Bash/Readline and the login alias remain optional SSH features.
-3. Stage runtime files using `scripts/stage-android-runtime.sh`. Review its
-   sanitized configs and hashes. Build `overlay.d` with
-   `scripts/build-magisk-ramdisk-overlay.sh`, then use
-   `scripts/repack-guamp-boot.sh` with the matching kernel and DTB.
-4. Review the boot image header, embedded overlay entries, module signatures,
-   runtime checksums, SELinux labels, cgroups, partitions, slot behavior, and
-   recovery procedure. Installation and first boot require a human operator
-   to establish device-specific compatibility and recovery first.
-5. After installation, verify service startup, loaded modules, Docker
-   containers, DNS/publication, volumes, Tailscale persistence, and SELinux
-   Enforcing. External peer, exit-node, and subnet-route tests remain separate
-   network validations.
+No command sequence below is currently approved for execution. Before
+implementation can be enabled, evidence must establish all of the following
+for the exact device and firmware:
 
-The active reference device is not modified by these host-side workflows.
-Bootloader state, partition mapping, firmware bundle, and a tested restore
-path remain device-specific; see `docs/RECOVERY.md` and
-`docs/reproducibility/BLOCKERS.md`.
+1. Resolve the profile-versus-live firmware mismatch using an OEM firmware
+   package digest or equivalent authoritative provenance, plus provenance for
+   the private base boot and VINTF inputs.
+2. Bind verified artifacts to the exact kernel configuration, signer
+   certificate trust relationship, module set, boot image format, target
+   partition, slot state, and capacity.
+3. Define an independently available recovery path that does not depend on
+   Guampy SSH or the new runtime. Verify a firmware-matched original image and
+   a physical/bootloader recovery procedure.
+4. Define and test protected backups for runtime binaries, configuration,
+   Magisk startup hooks, SSH host keys and auth state, Docker metadata, and
+   application data. A live file copy of Docker volumes is not assumed
+   application-consistent.
+5. Validate service quiescence, component replacement order, Android ownership,
+   SELinux labels, service restart and failure behavior, post-install checks,
+   and deterministic rollback.
+6. Obtain explicit operator approval bound to the reviewed deployment plan
+   digest. Approval cannot override compatibility or recovery blockers.
 
-The sequence above is a reproducible host artifact workflow and an
-installation review checklist. It is not a claim that every first-time
-deployment step has been automated or validated. Read `docs/RECOVERY.md`
-before any device operation.
+Until those requirements are met, do not use `adb push`, SSH, Magisk, or
+Fastboot to install alpha.3 build outputs. Do not follow example historical
+paths as a generic recipe. Review [recovery requirements](RECOVERY.md) and
+the alpha.4 [deployment capability matrix](DEPLOYMENT.md) first.
 
-## SSH shell rollout
+## SSH environment
 
-Use the [native SSH administration guide](../networking/guamp-netd/deploy/ssh/README.md)
-for exact pins and commands. Before deployment, create and verify a protected
-off-device backup of the active Dropbear binaries, supervisor, SSH directory,
-host keys, authorized keys, and password verifier. Preserve an ADB root
-recovery session while staging and validating the replacement. These files
-and the existing root account authentication configuration are operator state
-and must not be copied into the public repository.
-
-The configured login alias is explicitly administrative and maps to UID/GID
-0; it does not create a separate user or isolate files. The public templates
-contain no username and leave the alias disabled. The existing `root` login
-continues to use Android's shell for recovery. After deployment, run the
-root-only shell setup helper and configure an operator-selected alias, then
-validate both login paths and non-interactive SSH/SCP before considering any
-cleanup. No reboot is necessary for this shell rollout, and no installer in
-this repository changes SELinux or restarts Dropbear automatically.
+The native Bash, configurable UID 0 administrative alias, hostname helper,
+completion, and Dropbear configuration were validated on the existing
+reference installation. This does not validate an alpha.4 deployment or
+upgrade. An administrative alias is not a separate or isolated Linux user.
+Preserve root recovery, SSH keys/authentication, and persistent home state in
+any future plan. Do not include those files in public artifacts or support
+logs. See the [SSH administration guide](../networking/guamp-netd/deploy/ssh/README.md).

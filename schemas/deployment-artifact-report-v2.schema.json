@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy deployment artifact verification report v2",
+  "type": "object",
+  "required": ["schema_version", "kind", "status", "artifact_manifest_digest", "manifest_schema_version", "artifact_count", "architecture_status", "architecture_checks", "module_inventory_status", "module_signature_status", "module_count", "kernel_signer_linkage_status", "module_signature_presence", "module_signature_presence_count", "signer_certificate_sha256", "embedded_kernel_trust_status", "live_kernel_acceptance_status", "kernel_release", "boot_image", "device_compatibility", "profile_id", "checks", "failures", "blockers", "limits"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "kind": {"const": "guampy-artifact-verification"},
+    "status": {"enum": ["verified", "blocked", "invalid"]},
+    "artifact_manifest_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "manifest_schema_version": {"type": "integer"}, "artifact_count": {"type": "integer"},
+    "architecture_status": {"type": "string"}, "architecture_checks": {"type": "array"},
+    "module_inventory_status": {"enum": ["verified", "invalid", "unknown"]},
+    "module_signature_status": {"enum": ["verified", "unknown", "invalid", "not_applicable"]},
+    "module_count": {"type": "integer"}, "module_signature_presence": {"enum": ["present", "partial", "missing_or_unavailable"]},
+    "module_signature_presence_count": {"type": "integer"},
+    "kernel_signer_linkage_status": {"type": "string"},
+    "signer_certificate_sha256": {"type": ["string", "null"]},
+    "embedded_kernel_trust_status": {"type": "string"}, "live_kernel_acceptance_status": {"type": "string"},
+    "kernel_release": {"type": "string"}, "boot_image": {"type": "object"},
+    "device_compatibility": {"type": "string"}, "profile_id": {"type": "string"},
+    "checks": {"type": "array"}, "limits": {"type": "array", "items": {"type": "string"}},
+    "failures": {"type": "array", "items": {"type": "string"}},
+    "blockers": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

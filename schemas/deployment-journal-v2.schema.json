@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy fixture transaction journal v2",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "simulation", "workspace_id", "plan_sha256", "state", "operations", "events", "rollback_dir"],
+  "properties": {
+    "schema_version": {"const": 2}, "kind": {"const": "guampy-transaction-journal"}, "simulation": {"const": true},
+    "workspace_id": {"type": "string"}, "plan_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "state": {"enum": ["created", "prepared", "applying", "interrupted", "completed", "rollback_required", "rolled_back", "recovery_blocked"]},
+    "operations": {"type": "array", "items": {"type": "object"}}, "events": {"type": "array", "items": {"type": "object"}},
+    "rollback_dir": {"type": "string", "pattern": "[0-9a-f]{32}"}
+  }
+}

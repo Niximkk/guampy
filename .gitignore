@@ -49,6 +49,10 @@ password.pbkdf2
 # Go local cache/vendor outputs
 vendor/
 
+# Python test and tool caches
+__pycache__/
+*.py[cod]
+
 # Device and service state that must never enter the public source tree
 *.p12
 *.pfx

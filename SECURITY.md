@@ -43,6 +43,26 @@ process rather than disclosing them as Guampy defects.
 - Kernel and vendor module changes are device-specific. Use matching firmware,
   source revisions, modules, and boot inputs; do not flash artifacts built for
   a different device or firmware.
+- The alpha.4 assisted deployment CLI currently performs read-only inventory,
+  artifact checks, planning, and host-fixture simulation. Real apply, device
+  backup reads, partition operations, reboot, and real recovery are disabled.
+  Do not treat a plan approval as a compatibility override. The reference
+  profile's firmware provenance is unresolved and deployment fails closed.
+- Alpha.4 plan digests provide content integrity for a reviewed plan, and the
+  approval record documents operator confirmation of that exact digest. They
+  are not digital signatures and do not prove the provenance or authenticity
+  of inventory, artifacts, or the person who created an approval. Fixture
+  permissions, no-follow file operations, and locks reduce accidental and
+  path-based misuse; they are not a sandbox against root or arbitrary code
+  running under the same OS account. The local backup digest anchor detects
+  substitution only while its separate journal copy remains intact. No local
+  integrity mechanism protects against an attacker who can change every local
+  trust anchor. The implementation also does not claim safety against a
+  compromised operating system.
+- Alpha.4 inventory omits a unique hardware serial and keeps reports outside
+  the repository. Its plan digest binds sanitized state but is not by itself
+  a unique physical-device identity or a cryptographic author signature.
+  Preserve SSH host-key checking and do not make SSH the only recovery route.
 - Keep private signing keys, OEM trust material, SSH host keys, password
   verifier data, Tailscale state, credentials, firmware, and device backups
   outside the repository and public reports.

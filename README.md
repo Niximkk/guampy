@@ -38,7 +38,14 @@
 
 Guampy runs a native Linux container stack on rooted Android hardware. It uses the Android device's Linux kernel and integrates Docker Engine (Moby), containerd, the `runc-guamp` OCI runtime, and `guamp-netd` for namespace-aware networking and port publication.
 
-Current pre-release: [v0.1.0-alpha.3](https://github.com/Niximkk/guampy/releases/tag/v0.1.0-alpha.3).
+Current pre-release: [v0.1.0-alpha.4](https://github.com/Niximkk/guampy/releases/tag/v0.1.0-alpha.4) — planning and host-fixture simulation only.
+
+**Deployment notice:** read-only alpha.4 investigation found that the historical
+alpha.3 boot image is 118,956,032 bytes, larger than the reference device's
+observed 96 MiB boot partition. Do not flash that image to the observed
+partition. Successful host build and repack checks did not establish deployment
+compatibility. Alpha.4 remains an unpublished planning and fixture-simulation
+release candidate; see [deployment limitations](docs/LIMITATIONS.md).
 
 The validated reference profile is one Motorola Moto G9 Play (`guamp`) running Android 11 on ARM64. Guampy is a device-specific infrastructure project, not a general Android compatibility layer.
 
@@ -132,11 +139,11 @@ These badges use the projects' Simple Icons through Shields.io. `runc` is shown 
 - Other Android devices are not currently validated and may require separate kernel, vendor, SELinux, and boot work.
 - Portainer is optional. Its HTTP endpoint is unencrypted; restrict it to a trusted network or use a separately configured TLS proxy.
 
-There is no universal kernel image or one-click installer. Firmware, boot images, private trust inputs, credentials, and Tailscale state are not included.
+There is no universal kernel image or one-click installer. Firmware, boot images, private trust inputs, credentials, and Tailscale state are not included. Alpha.4 deployment tooling is under development; its real device apply and recovery paths are disabled.
 
 ## Getting started
 
-Start with the [installation workflow](docs/INSTALLATION.md) and [compatibility notes](docs/COMPATIBILITY.md). Confirm the exact device and firmware inputs before preparing artifacts. The workflow is host-side until an operator deliberately follows device-specific installation steps; review the [recovery notes](docs/RECOVERY.md) first.
+Start with the [installation workflow](docs/INSTALLATION.md), [compatibility notes](docs/COMPATIBILITY.md), and alpha.4 [assisted deployment guide](docs/DEPLOYMENT.md). Confirm exact device and firmware provenance before preparing artifacts. Build and inventory operations are host-side or read-only; real device deployment and recovery are blocked pending firmware and recovery evidence.
 
 For host setup, use `./scripts/guampy help` and `./scripts/guampy preflight --full-build`. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
 

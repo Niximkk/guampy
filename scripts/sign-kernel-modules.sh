@@ -7,6 +7,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 : "${GUAMP_KERNEL_BUILD_DIR:?Set GUAMP_KERNEL_BUILD_DIR to the matching completed kernel output}"
 : "${GUAMP_UNSIGNED_MODULE_DIR:?Set GUAMP_UNSIGNED_MODULE_DIR to the flat directory of final, unsigned .ko files}"
 : "${GUAMP_SIGNED_MODULE_DIR:?Set GUAMP_SIGNED_MODULE_DIR to a new output directory}"
+: "${GUAMP_LLVM_STRIP:?Set GUAMP_LLVM_STRIP to the pinned Android LLVM llvm-strip executable}"
 
 release_file="$GUAMP_KERNEL_BUILD_DIR/include/config/kernel.release"
 sign_file="$GUAMP_KERNEL_BUILD_DIR/scripts/sign-file"
@@ -24,6 +25,7 @@ cert="$GUAMP_KERNEL_BUILD_DIR/certs/signing_key.x509"
   echo "refusing to overwrite module output: $GUAMP_SIGNED_MODULE_DIR" >&2
   exit 1
 }
+[[ -x $GUAMP_LLVM_STRIP ]] || { echo "pinned llvm-strip is missing or not executable" >&2; exit 1; }
 shopt -s nullglob
 modules=("$GUAMP_UNSIGNED_MODULE_DIR"/*.ko)
 (( ${#modules[@]} > 0 )) || { echo "no .ko files found" >&2; exit 1; }
@@ -37,6 +39,9 @@ for module in "${modules[@]}"; do
   fi
   output="$GUAMP_SIGNED_MODULE_DIR/$(basename -- "$module")"
   install -m 0644 "$module" "$output"
+  # Preserve the unsigned debug-rich build output. Strip only DWARF/debug
+  # sections from the deployment copy, then sign the resulting bytes.
+  "$GUAMP_LLVM_STRIP" --strip-debug "$output"
   "$sign_file" sha512 "$key" "$cert" "$output"
   [[ $(modinfo -F sig_hashalgo "$output") == sha512 ]] || {
     echo "unexpected signature hash for $output" >&2

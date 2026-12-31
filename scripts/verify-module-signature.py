@@ -5,13 +5,29 @@ import struct
 import subprocess
 import sys
 import tempfile
+import os
 from pathlib import Path
 
 TRAILER = b"~Module signature appended~\n"
 HEADER_SIZE = 12
 
 
+def trusted_openssl() -> str:
+    for candidate in (Path("/usr/bin/openssl"), Path("/bin/openssl")):
+        try:
+            st = candidate.stat()
+        except OSError:
+            continue
+        if candidate.is_file() and os.access(candidate, os.X_OK) and st.st_uid == 0 and not (st.st_mode & 0o022):
+            return str(candidate)
+    raise ValueError("trusted root-owned OpenSSL executable unavailable")
+
+
 def verify(module: Path, certificate: Path) -> None:
+    openssl = trusted_openssl()
+    module = module.resolve(strict=True)
+    certificate = certificate.resolve(strict=True)
+    environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     data = module.read_bytes()
     if len(data) < len(TRAILER) + HEADER_SIZE or not data.endswith(TRAILER):
         raise ValueError(f"{module}: Linux module signature trailer not found")
@@ -28,21 +44,25 @@ def verify(module: Path, certificate: Path) -> None:
         payload.write_bytes(data[:signature_at])
         signature.write_bytes(data[signature_at:header_at])
         converted = subprocess.run(
-            ["openssl", "x509", "-in", str(certificate), "-out", str(trust_cert)],
+            [openssl, "x509", "-in", str(certificate), "-out", str(trust_cert)],
+            env=environment,
             capture_output=True,
             check=False,
+            timeout=30,
         )
         if converted.returncode:
             converted = subprocess.run(
-                ["openssl", "x509", "-inform", "DER", "-in", str(certificate), "-out", str(trust_cert)],
+                [openssl, "x509", "-inform", "DER", "-in", str(certificate), "-out", str(trust_cert)],
+                env=environment,
                 capture_output=True,
                 check=False,
+                timeout=30,
             )
         if converted.returncode:
             raise ValueError(f"{certificate}: cannot decode X.509 signer certificate")
         result = subprocess.run(
             [
-                "openssl", "cms", "-verify", "-binary", "-inform", "DER",
+                openssl, "cms", "-verify", "-nointern", "-binary", "-inform", "DER",
                 "-in", str(signature), "-content", str(payload),
                 "-certfile", str(trust_cert), "-CAfile", str(trust_cert),
                 "-purpose", "any", "-out", "/dev/null",
@@ -50,6 +70,8 @@ def verify(module: Path, certificate: Path) -> None:
             text=True,
             capture_output=True,
             check=False,
+            env=environment,
+            timeout=30,
         )
         if result.returncode:
             detail = (result.stderr or result.stdout).strip()

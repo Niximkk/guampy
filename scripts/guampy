@@ -13,6 +13,8 @@ Commands:
                                Verify or fetch all pinned build toolchains.
   doctor [--json] [--adb PATH] [--include-serial]
                                Read-only host/device inventory. Device access is opt-in via --adb.
+  deploy COMMAND              Assisted deployment inventory, artifact verification, plans,
+                               protected backup planning, validation, and simulation.
   validate                     Run repository checks that do not build or touch a device.
   validate-stage PATH          Validate a host-side staging tree and SHA256SUMS.
   build all --config PATH [--dry-run]
@@ -41,10 +43,13 @@ case "$cmd" in
        ! python3 -m json.tool "$ROOT/config/build-all.example.json" >/dev/null; then
       echo "validation failed: JSON syntax" >&2; exit 4
     fi
+    for schema in "$ROOT"/schemas/deployment-*.schema.json; do
+      if ! python3 -m json.tool "$schema" >/dev/null; then echo "validation failed: JSON schema syntax: $schema" >&2; exit 4; fi
+    done
     if ! python3 - "$ROOT" <<'PY'
 import ast, pathlib, sys
 root=pathlib.Path(sys.argv[1])
-for path in (root/'scripts').glob('*.py'):
+for path in (root/'scripts').rglob('*.py'):
     ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
 PY
     then echo "validation failed: Python syntax" >&2; exit 4; fi
@@ -97,6 +102,9 @@ EOF
         ;;
       *) die_usage "unknown build component: $component" ;;
     esac
+    ;;
+  deploy)
+    exec python3 "$ROOT/scripts/deploy.py" "$@"
     ;;
   stage)
     case ${1:-} in

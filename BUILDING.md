@@ -331,15 +331,19 @@ GUAMP_KERNEL_SRC=/src/kernel \
 GUAMP_KERNEL_BUILD_DIR=/build/kernel \
 GUAMP_UNSIGNED_MODULE_DIR=/build/kernel/vendor-modules-unsigned \
 GUAMP_SIGNED_MODULE_DIR=/build/kernel/vendor-modules-signed \
+GUAMP_LLVM_STRIP=/opt/guampy/toolchains/installed/clang-r383902b/bin/llvm-strip \
 ./scripts/sign-kernel-modules.sh
 ```
 
-The signer checks `vermagic` and SHA-512 signature metadata. Keep the private
-key under the protected build directory. If it is lost, generate a new kernel
-and matching module set; never publish the key. Clean public-script builds
-compiled and signed all 51 modules with release `4.19.157-perf+`. Loading this
-fresh set on a device has not been tested; the device was not modified during
-reproducibility work.
+The script copies each unsigned module, runs the pinned `llvm-strip
+--strip-debug` on that deployment copy, then signs and verifies the resulting
+bytes. The unsigned debug-rich Kbuild outputs remain in the private workspace;
+the script never strips a signed module. It does not use `--strip-unneeded` or
+change the kernel configuration, module dependencies, vermagic, or required
+load/link sections. The signer checks `vermagic` and SHA-512 signature
+metadata. Keep the private key under the protected build directory. If it is
+lost, generate a new kernel and matching module set; never publish the key.
+The alpha.3 clean-room artifacts predate this step and were not regenerated.
 
 ## Magisk ramdisk module overlay
 
@@ -619,6 +623,18 @@ relationship, or authorize flashing. The Magisk overlay still requires
 review against the target firmware. Package generation can be automated;
 firmware compatibility, bootloader state, installation, and recovery choices
 require the device owner.
+
+The historical v5 output is 118,956,032 bytes. A read-only reference inventory
+observed 100,663,296-byte boot partitions; the historical output exceeds that
+capacity by 18,292,736 bytes and must not be flashed there. Its Android boot v2
+header and component boundaries parse correctly, but repack/extraction success
+did not establish partition compatibility. `repack-guamp-boot.sh` now requires
+capacity and evidence-class inputs and invokes the structural parser; the
+unified build obtains the 96 MiB historical observation from the profile. A
+fit result is only a size comparison, not firmware or boot compatibility.
+Unknown capacity blocks the build stage. The targeted module-strip experiment
+reduced a disposable rebuilt ramdisk, but no replacement boot image was
+generated or hardware-tested.
 
 ## Staging, installation, and rollback
 

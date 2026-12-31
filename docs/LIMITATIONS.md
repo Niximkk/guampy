@@ -3,6 +3,27 @@
 ## Known limitations
 
 - Only the Motorola Moto G9 Play (`guamp`), Android 11, ARM64 has been validated.
+- The alpha.3 firmware-family value has unresolved provenance and differs from
+  the reference device's previously captured read-only properties. It is not
+  known whether this reflects profile metadata error or another firmware
+  revision. Real deployment plans fail closed; matching the codename is not
+  enough.
+- Alpha.4 deployment inventory, artifact verification, planning, backup
+  primitives, and transaction recovery are implemented for read-only checks
+  or host fixtures. No real device apply, backup read, or recovery operation
+  is implemented or hardware validated.
+- The sanitized deployment plan does not collect a unique hardware serial by
+  default. A future apply path must add a reviewed device-bound confirmation
+  mechanism before it can safely target one of multiple same-profile devices.
+- Firmware input provenance, installed module signer trust, historical boot
+  image-to-partition association, independent recovery, and hardware rollback
+  remain unresolved.
+- The historical alpha.3 Android boot v2 image is 118,956,032 bytes. The
+  reference inventory observed 100,663,296-byte (96 MiB) boot partitions, so
+  that image exceeds the observed capacity by 18,292,736 bytes and must not be
+  flashed there. Host build and repack success did not establish deployment
+  compatibility. A debug-section reduction was tested only on disposable
+  copies; no replacement boot image was generated or hardware-tested.
 - Other Android devices are not universally supported and can require different kernel, vendor module, SELinux, cgroup, and boot adaptations.
 - Root and a compatible kernel are prerequisites.
 - Automatic service recovery was observed after reboot. No pre-unlock checks

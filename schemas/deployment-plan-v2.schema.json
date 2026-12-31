@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy deployment plan v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "mode", "profile_id", "target", "components", "operations", "backup_requirements", "validation_requirements", "recovery_prerequisites", "hard_blockers", "apply_capability", "evidence_assurance", "evidence", "request", "plan_sha256", "presentation"],
+  "properties": {
+    "schema_version": {"const": 2}, "kind": {"const": "guampy-deployment-plan"},
+    "mode": {"enum": ["real", "simulation"]}, "profile_id": {"type": "string"},
+    "target": {"type": "object"}, "components": {"type": "array", "minItems": 1, "items": {"enum": ["runtime", "kernel", "boot"]}},
+    "operations": {"type": "array", "items": {"type": "object"}},
+    "backup_requirements": {"type": "array", "items": {"type": "object"}},
+    "validation_requirements": {"type": "array", "items": {"type": "string"}},
+    "recovery_prerequisites": {"type": "array", "items": {"type": "string"}},
+    "hard_blockers": {"type": "array", "items": {"type": "string"}},
+    "apply_capability": {"enum": ["simulation_only", "disabled"]},
+    "evidence_assurance": {"type": "object", "required": ["inventory", "artifact_manifest", "profile"], "additionalProperties": false,
+      "properties": {"inventory": {"const": "operator_supplied_unattested"}, "artifact_manifest": {"const": "integrity_only_not_signed"}, "profile": {"const": "repository_content_digest_bound_by_plan"}}},
+    "evidence": {"type": "object", "required": ["inventory", "artifact_report", "profile"], "additionalProperties": false,
+      "properties": {"inventory": {"type": "object"}, "artifact_report": {"type": "object"}, "profile": {"type": "object"}}},
+    "request": {"type": "object", "required": ["components", "mode", "replacements", "workspace_id"], "additionalProperties": false,
+      "properties": {"components": {"type": "array", "minItems": 1, "items": {"enum": ["runtime", "kernel", "boot"]}},
+        "mode": {"enum": ["real", "simulation"]}, "replacements": {"type": "array", "items": {"type": "object"}},
+        "workspace_id": {"type": ["string", "null"]}}},
+    "plan_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "presentation": {"type": "object", "required": ["created_utc", "digest_contract"], "additionalProperties": false,
+      "properties": {"created_utc": {"type": "string"}, "digest_contract": {"type": "string"}}}
+  }
+}

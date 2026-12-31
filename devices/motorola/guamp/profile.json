@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "profile_id": "motorola-guamp-android11-arm64",
-  "support_status": "validated_reference_profile",
+  "support_status": "reference_installation_hardware_validated_firmware_provenance_unresolved",
   "reported_device": {
     "manufacturer": "Motorola",
     "model_family": "Moto G9 Play",
@@ -9,7 +9,14 @@
     "android_release": "11",
     "userspace_architecture": "arm64-v8a",
     "kernel_release": "4.19.157-perf+",
+    "expected_signed_vendor_module_count": 51,
     "firmware_build_family": "MMI-RPX31.Q2-58-17-7-5",
+    "firmware_provenance": {
+      "status": "unresolved",
+      "source_reference": null,
+      "source_note": "The family value was added to the alpha.3 profile without a retained OEM package digest or source artifact. A read-only reference-device capture on 2026-12-31 did not match it; the exact fingerprint is intentionally not stored here.",
+      "deployment_policy": "fail_closed_until_exact_firmware_identity_and_input_provenance_are_verified"
+    },
     "selinux": "enforcing",
     "root_solution": "Magisk",
     "cgroup_requirements": [
@@ -26,9 +33,23 @@
     ],
     "boot_metadata": {
       "boot_image": "operator supplied, firmware matched, Magisk patched",
+      "partition_capacity": {
+        "bytes": 100663296,
+        "evidence_class": "historically_observed",
+        "observed_utc": "2026-12-31",
+        "partition_names": ["boot_a", "boot_b"],
+        "firmware_applicability": "unresolved"
+      },
       "dtb_dtbo_vbmeta": "exact partition and compatibility metadata not public; inspect on target",
       "slot": "unknown until read-only device inventory"
     }
   },
-  "validation_scope": "This profile records one validated device family and observed software constraints. A matching codename alone is insufficient to establish compatibility."
+  "deployment_policy": {
+    "runtime_apply_enabled": false,
+    "boot_or_partition_write_enabled": false,
+    "reboot_enabled": false,
+    "unknown_evidence_is_blocking": true,
+    "module_signer_relationship": "unresolved_until_the_exact_kernel_trust_certificate_and_module_signatures_are_verified"
+  },
+  "validation_scope": "One reference installation was hardware validated. Exact firmware provenance is unresolved, so a matching codename or kernel alone is insufficient to establish deployment compatibility."
 }

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy plan approval v2",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "plan_sha256", "operator_label", "created_utc", "expires_utc", "approval_scope"],
+  "properties": {
+    "schema_version": {"const": 2}, "kind": {"const": "guampy-plan-approval"},
+    "plan_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "operator_label": {"type": "string"}, "created_utc": {"type": "string"}, "expires_utc": {"type": "string"},
+    "approval_scope": {"const": "exact_plan_digest_only; hard blockers remain non-overridable"}
+  }
+}

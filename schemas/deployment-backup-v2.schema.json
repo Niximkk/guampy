@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy fixture backup v2",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "kind", "status", "simulation", "plan_sha256", "device_inventory_digest", "files", "complete"],
+  "properties": {
+    "schema_version": {"const": 2}, "kind": {"const": "guampy-host-backup"},
+    "status": {"enum": ["in_progress", "incomplete", "complete"]}, "simulation": {"const": true},
+    "plan_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "device_inventory_digest": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "files": {"type": "array", "items": {"type": "object"}}, "complete": {"type": "boolean"}
+  }
+}

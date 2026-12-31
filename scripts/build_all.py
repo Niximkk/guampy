@@ -94,6 +94,10 @@ def load_config(path: Path) -> tuple[dict[str, Any], Path]:
 class Orchestrator:
     def __init__(self, cfg: dict[str, Any], workspace: Path, dry_run: bool):
         self.cfg, self.w, self.dry_run = cfg, workspace, dry_run
+        self.profile = json.loads((ROOT / "devices/motorola/guamp/profile.json").read_text(encoding="utf-8"))
+        capacity = self.profile.get("reported_device", {}).get("boot_metadata", {}).get("partition_capacity", {})
+        self.boot_capacity = capacity.get("bytes") if type(capacity.get("bytes")) is int else None
+        self.boot_capacity_evidence = capacity.get("evidence_class", "unknown")
         self.state = workspace / ".guampy"
         self.logs = self.state / "logs"
         self.manifests = self.state / "stages"
@@ -137,7 +141,7 @@ class Orchestrator:
               ("Motorola modules", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_ANDROID_TOP=self.src / "android-tree", GUAMP_CLANG_BIN=tc / "clang-r383902b/bin", GUAMP_NDK_BIN=sdk / "ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin")),
               ("Qualcomm audio modules", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_ANDROID_TOP=self.src / "android-tree", GUAMP_CLANG_BIN=tc / "clang-r383902b/bin", GUAMP_NDK_BIN=sdk / "ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin")),
               ("Qualcomm WLAN module", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_ANDROID_TOP=self.src / "android-tree", GUAMP_CLANG_BIN=tc / "clang-r383902b/bin", GUAMP_NDK_BIN=sdk / "ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin")),
-              ("module signing", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_UNSIGNED_MODULE_DIR=self.modules_unsigned, GUAMP_SIGNED_MODULE_DIR=self.modules_signed))],
+              ("module signing", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_UNSIGNED_MODULE_DIR=self.modules_unsigned, GUAMP_SIGNED_MODULE_DIR=self.modules_signed, GUAMP_LLVM_STRIP=tc / "clang-r383902b/bin/llvm-strip"))],
               ["kernel/arch/arm64/boot/Image", "kernel/Module.symvers", "kernel/System.map", "kernel/vendor-modules-signed",
                "kernel/certs/signing_key.pem", "kernel/certs/signing_key.x509", "kernel/scripts/sign-file",
                "kernel/include/config/kernel.release"], [self.kernel]),
@@ -154,9 +158,12 @@ class Orchestrator:
           ("magisk-native", [("Magisk native", env(GUAMP_MAGISK_SRC=self._git("magisk"), GUAMP_ANDROID_SDK_ROOT=sdk, GUAMP_PYTHON="python3"))], ["sources/sources/magisk/native/out/arm64-v8a/magiskboot", "sources/sources/magisk/native/out/x86_64/magiskboot"], [self._git("magisk") / "native/out"]),
           ("boot-inputs", [("extract private boot inputs", env(GUAMP_MAGISKBOOT=self._git("magisk") / "native/out/x86_64/magiskboot", GUAMP_BASE_BOOT=self.cfg["private_inputs"]["base_boot"], GUAMP_BASE_DTB=self.cfg["private_inputs"]["base_dtb"] or None, GUAMP_VINTF_MATRIX=self.cfg["private_inputs"]["vintf_matrix"] or None, GUAMP_BOOT_INPUTS_OUT=self.boot_inputs))], ["boot-inputs/base.dtb", "boot-inputs/compatibility_matrix.4.xml", "boot-inputs/SHA256SUMS"], [self.boot_inputs]),
           ("overlay", [("Magisk ramdisk overlay", env(GUAMP_MAGISKBOOT=self._git("magisk") / "native/out/x86_64/magiskboot", GUAMP_BASE_BOOT=self.cfg["private_inputs"]["base_boot"], GUAMP_SIGNED_MODULE_DIR=self.modules_signed, GUAMP_VINTF_MATRIX=self.boot_inputs / "compatibility_matrix.4.xml", GUAMP_RAMDISK_OUT=self.overlay))], ["ramdisk.cpio", "ramdisk.cpio.manifest"], [self.overlay, Path(str(self.overlay) + ".manifest")]),
-          ("boot-image", [("local boot-image repack", env(GUAMP_MAGISKBOOT=self._git("magisk") / "native/out/x86_64/magiskboot", GUAMP_BASE_BOOT=self.cfg["private_inputs"]["base_boot"], GUAMP_KERNEL_IMAGE=self.kernel / "arch/arm64/boot/Image", GUAMP_RAMDISK_CPIO=self.overlay, GUAMP_DTB=self.boot_inputs / "base.dtb", GUAMP_BOOT_OUT=self.boot))], ["guamp-boot.img"], [self.boot]),
+          ("boot-image", [("local boot-image repack", env(GUAMP_MAGISKBOOT=self._git("magisk") / "native/out/x86_64/magiskboot", GUAMP_BASE_BOOT=self.cfg["private_inputs"]["base_boot"], GUAMP_KERNEL_IMAGE=self.kernel / "arch/arm64/boot/Image", GUAMP_RAMDISK_CPIO=self.overlay, GUAMP_DTB=self.boot_inputs / "base.dtb", GUAMP_BOOT_OUT=self.boot, GUAMP_BOOT_PARTITION_CAPACITY_BYTES=str(self.boot_capacity or ""), GUAMP_BOOT_CAPACITY_EVIDENCE=self.boot_capacity_evidence))], ["guamp-boot.img"], [self.boot]),
           ("stage", [("Android runtime staging", self._stage_env())], ["stage"], [self.stage]),
-          ("artifact-validation", [("validate staged tree", env(GUAMP_STAGE_TO_VALIDATE=self.stage))], ["stage"], []),
+          ("artifact-validation", [("validate staged tree", env(GUAMP_STAGE_TO_VALIDATE=self.stage)),
+                                   ("validate boot image capacity", env(GUAMP_BOOT_IMAGE=self.boot,
+                                    GUAMP_BOOT_PARTITION_CAPACITY_BYTES=str(self.boot_capacity or ""),
+                                    GUAMP_BOOT_CAPACITY_EVIDENCE=self.boot_capacity_evidence))], ["stage"], []),
         ]
         self.plan = stages
 
@@ -184,12 +191,14 @@ class Orchestrator:
           "kernel": [str(ROOT / "scripts/build-kernel.sh")], "Motorola modules": [str(ROOT / "scripts/build-motorola-modules.sh")], "Qualcomm audio modules": [str(ROOT / "scripts/build-audio-modules.sh")], "Qualcomm WLAN module": [str(ROOT / "scripts/build-wlan-module.sh")], "module signing": [str(ROOT / "scripts/sign-kernel-modules.sh")],
           "static ARM64 libseccomp": [str(ROOT / "scripts/build-libseccomp-arm64.sh")], "Moby/containerd/runc": [str(ROOT / "scripts/build-runtime-components.sh")], "verified Dropbear sources": [str(ROOT / "scripts/fetch-dropbear-source.sh")], "Dropbear": [str(ROOT / "networking/guamp-netd/deploy/ssh/build-dropbear.sh")],
           "Bash": [str(ROOT / "networking/guamp-netd/deploy/ssh/build-bash.sh")], "shell launcher": [str(ROOT / "networking/guamp-netd/deploy/ssh/build-shell-launcher.sh")], "Docker completion": [str(ROOT / "scripts/fetch-ssh-docker-completion.sh")], "bash-completion": [str(ROOT / "scripts/fetch-ssh-bash-completion.sh")],
-          "Magisk native": [str(ROOT / "scripts/build-magisk-native.sh")], "extract private boot inputs": [str(ROOT / "scripts/extract-magisk-boot-inputs.sh")], "Magisk ramdisk overlay": [str(ROOT / "scripts/build-magisk-ramdisk-overlay.sh")], "local boot-image repack": [str(ROOT / "scripts/repack-guamp-boot.sh")], "Android runtime staging": [str(ROOT / "scripts/stage-android-runtime.sh")], "validate staged tree": [str(ROOT / "scripts/guampy"), "validate-stage"]}
+          "Magisk native": [str(ROOT / "scripts/build-magisk-native.sh")], "extract private boot inputs": [str(ROOT / "scripts/extract-magisk-boot-inputs.sh")], "Magisk ramdisk overlay": [str(ROOT / "scripts/build-magisk-ramdisk-overlay.sh")], "local boot-image repack": [str(ROOT / "scripts/repack-guamp-boot.sh")], "Android runtime staging": [str(ROOT / "scripts/stage-android-runtime.sh")], "validate staged tree": [str(ROOT / "scripts/guampy"), "validate-stage"], "validate boot image capacity": [str(ROOT / "scripts/validate-android-boot.py"), "--image", str(self.boot), "--capacity-bytes", str(self.boot_capacity or ""), "--capacity-evidence", self.boot_capacity_evidence]}
         return table[title]
 
     def _preflight(self) -> None:
         if self.dry_run:
             return
+        if self.boot_capacity is None or self.boot_capacity <= 0 or self.boot_capacity_evidence == "unknown":
+            raise ValueError("supported guamp profile has no qualified boot partition capacity; no compilation was started")
         missing = [key for key in ("base_boot", "vintf_matrix") if not self.cfg["private_inputs"][key]]
         if missing:
             raise ValueError("complete build requires readable private_inputs: " + ", ".join(missing) + "; no compilation was started")

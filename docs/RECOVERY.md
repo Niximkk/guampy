@@ -1,25 +1,90 @@
-# Recovery and rollback notes
+# Recovery and rollback requirements
 
-## What is verified
+## Current capability
 
-The historical reference installation used Magisk startup, persistent state
-under `/data/adb/homeserver`, and a preserved ADB recovery path. Host-side
-runtime staging and local boot-image repacking were validated. These facts do
-not validate a generic partition-write or rollback command for another
-firmware build.
+Alpha.4 has a host-fixture transaction model only. It does not provide Android
+recovery, device rollback, Fastboot, partition writes, or reboot. Real
+`guampy deploy recover` fails before constructing a device transport.
 
-No automated flashing or bootloader recovery is provided. Build scripts only
-create host-side artifacts. The device tested by the original project was not
-changed during this repository preparation. The boot repack sequence is now
-verified locally by `scripts/repack-guamp-boot.sh`, but this does not establish
-the correct partition, slot, vbmeta/DTBO handling, or a device recovery path.
+Fixture journals use schema v2, a workspace identity, a transaction lock,
+explicit state transitions, source/target records, and content hashes. Recovery
+uses observed target state plus the recorded preimage to decide whether it can
+restore a fixture. Unexpected bytes are preserved and produce
+`recovery_blocked`; a journal is not marked rolled back in that case. Repeated
+recovery after a completed rollback returns without changing files.
 
-Before any future manual device maintenance, the operator must independently identify the exact device variant, firmware fingerprint, boot slot behavior, current boot image and recovery path. Keep an original device-matched boot image and any required partition backups offline; do not add them to Git. Preserve the ability to restore the original boot image through the device's supported recovery/bootloader workflow. Confirm that a candidate kernel and all required modules match the exact ABI before installation.
+Named regression tests include:
 
-A safe rollback plan requires a working recovery path and a copy of the exact
-original image. The operator must keep the device-matched original boot image
-and firmware backups offline. The local v5 boot image format and repack were
-verified from a Magisk-patched base, but no generic restore/flash command is
-provided because the target partition, slot, signing requirements, and
-recovery procedure must be confirmed for each device. Do not install until
-those facts are verified by the device owner.
+- `test_audit_regression_new_target_drift_cannot_be_reported_rolled_back`
+- `test_audit_regression_new_target_same_bytes_metadata_drift_is_not_removed`
+- `test_audit_regression_rollback_preserves_same_bytes_with_changed_target_metadata`
+- `test_audit_regression_recovery_rejects_completed_journal_target_drift`
+- `test_audit_regression_journal_rejects_malformed_nested_operation_record`
+- `test_simulated_atomic_replacement_rollback_and_idempotency`
+- `test_process_signals_after_replace_leave_recoverable_journal`
+- `test_process_signals_during_backup_never_publish_complete_backup`
+- `test_process_kill_during_json_publication_preserves_previous_file`
+- `test_transaction_lock_serializes_competing_apply_attempts`
+- `test_audit_regression_backup_manifest_rewrite_cannot_substitute_contents`
+- `test_audit_regression_backup_directories_are_synced_before_complete_manifest`
+- `test_audit_regression_atomic_json_does_not_create_through_symlinked_parent`
+
+These are host process/filesystem tests, not hardware rollback evidence. The
+signal tests cover selected copy and replacement boundaries; JSON publication
+is tested with SIGKILL while writing a unique temporary file. SIGKILL can leave
+that private temporary file behind, while the prior destination remains
+readable. This does not prove survival through physical power loss, storage
+controller cache loss, filesystem corruption, or Android SELinux and Magisk
+behavior. The fixture lock serializes Guampy transactions; it is not a sandbox
+against privileged or malicious code running under the same OS user.
+
+## Blockers to real recovery
+
+- Exact firmware provenance is unresolved. The profile's recorded family did
+  not match reference-device properties, and the OEM package digest/source was
+  not retained.
+- The historical alpha.3 build manifests are schema v1 and do not record the
+  stage/file-mode contract required by the corrected v2 verifier. A separate
+  read-only check matched 130 recorded content hashes, but this is not full
+  verifier acceptance.
+- Module signatures from the local historical tree verified against its
+  certificate, and its private key matched the certificate. This does not
+  prove that the exact live OEM kernel trusts that certificate or accepted
+  these artifacts.
+- Boot, DTBO, and vbmeta candidates are not authoritatively bound to exact
+  firmware, target partition, slot, or restore sequence. Hashes and Android
+  properties do not establish a physical recovery procedure.
+- No end-to-end rollback, SELinux label restoration, consistent live Docker
+  state backup, or failed-boot recovery drill has been validated.
+
+No destructive or partition operation is authorized or automated. Do not
+flash, erase, switch slots, change AVB, reboot, or install a boot image based
+on a profile match, filename, or codename alone.
+
+## Evidence needed before enabling any device mutation
+
+1. Obtain exact-firmware OEM inputs with independently verifiable provenance;
+   bind kernel/module artifacts and boot image to that firmware and target
+   partition.
+2. Establish an independent recovery route that does not depend on Guampy,
+   Dropbear, WLAN, Tailscale, or the booted Android runtime. Document and test
+   its exact prerequisites without changing the active slot during preflight.
+3. Define consistent backups for runtime files, persistent configuration,
+   Magisk hooks, SSH authentication/host-key state, Docker metadata, and
+   application data. A live file copy of active Docker volumes is not assumed
+   consistent.
+4. Validate capacity, ownership, modes, SELinux label handling, service
+   quiescence/restart order, complete backup anchors, and target-state checks
+   before approval.
+5. Test each operation boundary, rollback, interrupted recovery, and repeated
+   recovery on a recoverable fixture and then separately on an explicitly
+   authorized hardware target. Fixture results do not authorize hardware use.
+
+The backup manifest digest anchor is held outside its backup subtree, in the
+private fixture journal area. It detects backup/manifest substitution when
+that separate anchor remains unchanged. It is not a signature and does not
+protect against an attacker who can modify both locations.
+
+See [assisted deployment](DEPLOYMENT.md) for CLI gates and
+[installation evidence](INSTALLATION.md) for the limited historical
+containerd-only procedure.

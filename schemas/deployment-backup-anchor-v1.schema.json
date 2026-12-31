@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guampy fixture backup integrity anchor v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "backup_manifest_sha256", "plan_sha256", "backup_name"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "guampy-backup-integrity-anchor"},
+    "backup_manifest_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "plan_sha256": {"type": "string", "pattern": "[0-9a-f]{64}"},
+    "backup_name": {"type": "string", "minLength": 1}
+  }
+}

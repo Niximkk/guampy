@@ -128,11 +128,11 @@ For a new zero-context session, read `README.md`, then this file,
 build work. Run the
 unified host build with `scripts/guampy build all --config PATH [--dry-run]`;
 the configuration template and its private-input rules are in `BUILDING.md`.
-For device inventory, use `scripts/guampy doctor --json` without `--adb` first;
-querying the device requires an explicit ADB path and Magisk shell
-authorization. Device queries are read-only and serial output is opt-in. The
-build orchestrator never invokes ADB or accesses the phone. Staging writes
-host files only.
+`doctor --json` is host diagnostics. Device inventory is a separate opt-in
+operation documented in `docs/DEPLOYMENT.md`; it supports strict SSH or
+explicit ADB with Magisk `su -c`, is read-only, and does not collect serials or
+addresses. The build orchestrator never invokes ADB or accesses the phone.
+Staging writes host files only.
 
 Run Go unit/race/vet commands from `networking/guamp-netd`, shell syntax checks for changed scripts, patch checks against pinned sources, YAML parsing for Compose files, and `git diff --check`. Report which checks actually ran. A host build or test does not prove Android/device behavior. Never claim complete or bit-for-bit reproducibility without an independent clean-room result.
 
@@ -147,3 +147,26 @@ pre-unlock startup behavior.
 ## Device safety
 
 Build scripts must never flash, install, reboot, restart services, change SELinux, or replace binaries. Keep installation/rollback manual and explicit. Preserve legacy internal identifiers (`guamp-netd`, `runc-guamp`, `net.guamp.*`) for compatibility. Do not publish user device data or ask for credentials in chat.
+
+## Alpha.4 deployment work
+
+Read `docs/DEPLOYMENT.md`, `docs/INSTALLATION.md`, `docs/RECOVERY.md`, and
+`devices/motorola/guamp/profile.json` before changing deployment code. The
+reference-device firmware-family comparison is unresolved; do not alter the
+expected string to turn a blocker into a pass. Unknown firmware, partition,
+signer, backup, SELinux, or recovery evidence must remain blocking.
+
+`scripts/guampy deploy inspect-device` is read-only. SSH must retain strict
+host-key checking and noninteractive operation; ADB must use Magisk `su -c`
+and must never call `adb root`. Do not collect target connection config,
+serials, raw fingerprints, keys, verifier data, or authentication state into
+public reports. Protected inventory and backup outputs belong outside the
+checkout.
+
+Real `deploy apply` and `deploy recover` have no device-mutation path. Keep
+them fail-closed; do not add a force switch or use SSH as the only recovery
+route. Transaction, backup, and rollback code may run only against explicit
+local fixtures until exact firmware, independent recovery, service
+quiescence, ownership, and SELinux label handling are validated. Boot,
+kernel, module, DTBO, vbmeta, slot, partition, and reboot operations remain
+blocked. Host fixture results are not hardware validation.
