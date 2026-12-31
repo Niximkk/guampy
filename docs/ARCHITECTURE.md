@@ -51,10 +51,12 @@ Bash/Readline with a persistent home; `root` retains the Android shell for
 recovery. Shell defaults are copied only when missing. On the reference Moto
 G9 Play, alias/root public-key login, unknown-user rejection, incorrect
 password rejection, interactive Bash, history, Readline search/completion,
-resize, Docker/Compose, remote commands, and SCP were exercised. Successful
-password authentication was not tested because the existing secret was not
-available to the test client. The protected backup comparison confirmed that
-the host key, authorized key, and password verifier were unchanged.
+resize, Docker/Compose, remote commands, and SCP were exercised. The operator
+also manually validated successful password authentication with Windows
+OpenSSH while public-key authentication was disabled. This is operator-reported
+hardware evidence, not an independently automated test. The protected backup
+comparison confirmed that the host key, authorized key, and password verifier
+were unchanged.
 
 ## Networking and publication
 

@@ -1,6 +1,6 @@
 # Reproducibility records
 
-Begin with the root `BUILDING.md` and `scripts/guampy preflight`. It is the
+Begin with the root `BUILDING.md` and `scripts/guampy preflight --full-build`. It is the
 canonical command order; this directory records evidence and remaining
 uncertainty rather than duplicating component instructions. The machine-
 readable device profile is `devices/motorola/guamp/profile.json`.

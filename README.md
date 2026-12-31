@@ -138,7 +138,7 @@ There is no universal kernel image or one-click installer. Firmware, boot images
 
 Start with the [installation workflow](docs/INSTALLATION.md) and [compatibility notes](docs/COMPATIBILITY.md). Confirm the exact device and firmware inputs before preparing artifacts. The workflow is host-side until an operator deliberately follows device-specific installation steps; review the [recovery notes](docs/RECOVERY.md) first.
 
-For host setup, use `./scripts/guampy help` and `./scripts/guampy preflight`. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
+For host setup, use `./scripts/guampy help` and `./scripts/guampy preflight --full-build`. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
 
 Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole and Tailscale require user-supplied configuration. Do not commit credentials or device state.
 

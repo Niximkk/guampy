@@ -46,5 +46,14 @@
     "No fresh artifact was installed or tested on Android hardware in this run.",
     "External Tailscale, exit-node, subnet-routing, and pre-unlock startup behavior were not tested.",
     "The final machine-readable build manifest and private inputs remain outside the repository."
-  ]
+  ],
+  "post_audit_targeted_validation": {
+    "validated_utc_date": "2026-12-31",
+    "tests_passed": 24,
+    "full_build_preflight": "passed on the audit WSL2 host; missing Autotools and headers are covered by mocked regression tests",
+    "mode_aware_resume_tests": "passed for file/directory modes, content, missing outputs, valid and dangling symlink changes, v1 migration, protected signer asset requirements, and dependent-stage invalidation",
+    "real_subprocess_interrupt_and_resume": "passed; SIGINT reached the child process group, partial output had no manifest, and the next invocation resumed completed stages",
+    "full_clean_room_compilation_repeated": false,
+    "device_access": false
+  }
 }

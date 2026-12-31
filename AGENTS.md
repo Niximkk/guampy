@@ -124,7 +124,8 @@ subnet values remain private. Replace the documentation subnet in
 For a new zero-context session, read `README.md`, then this file,
 `docs/ARCHITECTURE.md`, `docs/COMPATIBILITY.md`,
 `docs/reproducibility/README.md`, and root `BUILDING.md`. Run
-`scripts/guampy help` and `scripts/guampy preflight` before build work. Run the
+`scripts/guampy help`, then `scripts/guampy preflight --full-build` before
+build work. Run the
 unified host build with `scripts/guampy build all --config PATH [--dry-run]`;
 the configuration template and its private-input rules are in `BUILDING.md`.
 For device inventory, use `scripts/guampy doctor --json` without `--adb` first;

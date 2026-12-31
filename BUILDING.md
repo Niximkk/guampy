@@ -3,12 +3,25 @@
 ## Start here
 
 Use the unified host-side entry point from a Linux x86_64 checkout (native Linux
-or WSL2). Install the Ubuntu 22.04 package prerequisites listed below, then
-make a private copy of the operator-input template outside the checkout:
+or WSL2). On Ubuntu 22.04, install the host prerequisites, then make a private
+copy of the operator-input template outside the checkout:
+
+```sh
+sudo apt-get update
+sudo apt-get install build-essential gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+  git make python3 pkg-config openssl gnupg binutils kmod bc bison flex perl cpio \
+  xz-utils unzip curl ca-certificates file gawk grep sed coreutils findutils \
+  diffutils autoconf automake libtool m4 libelf-dev libssl-dev libncurses-dev zlib1g-dev
+```
+
+The command is the documented package set for the supported Ubuntu host. The
+full-build preflight remains authoritative and reports a missing command or
+header before the orchestrator creates its workspace.
 
 ```sh
 ./scripts/guampy help
 ./scripts/guampy preflight
+./scripts/guampy preflight --full-build
 cp config/build-all.example.json "$HOME/guampy-build.json"
 # Edit workspace, private_inputs.base_boot, and private_inputs.vintf_matrix.
 ./scripts/guampy build all --config "$HOME/guampy-build.json" --dry-run
@@ -28,13 +41,30 @@ matching firmware's system compatibility matrix. The base DTB is extracted from
 private inputs are fingerprinted by the boot-input stage; their paths and
 digests are not recorded in the public repository or build manifest.
 
+`preflight` is the general host diagnostic. `preflight --full-build` checks the
+command dependencies and development headers used across all 16 stages,
+including Autotools for libseccomp, module tools, cross compilers, and required
+headers. `curl` and the TLS trust store are required for pinned component
+source/release acquisition even when toolchain downloads are disabled.
+`build all` selects the full-build preflight itself and stops before creating
+its workspace if a prerequisite is missing. Install the complete Ubuntu
+package list above; the preflight is a validation step, not a package installer.
+
 The first run checks host prerequisites before expensive work, then runs the
 stages in dependency order. Per-stage logs and verified manifests live under
 `<workspace>/.guampy/`; the final machine-readable manifest is
 `<workspace>/build-manifest.json`. Re-running the same command verifies stage
-inputs and output checksums and resumes only stages whose manifests remain
-valid. Changed inputs or damaged outputs invalidate downstream stages; prior
-owned outputs are quarantined under `.guampy/stale/`, never silently reused.
+inputs, file and directory modes, symlink targets, and output checksums and
+resumes only stages whose manifests remain valid. A mode-only or content change
+invalidates the stage and all downstream stages. Version 1 manifests are
+revalidated against their content checksums and critical executable/key
+permissions, then explicitly upgraded to version 2 without rebuilding valid
+outputs. For a legacy kernel/module stage, migration also requires the protected
+signing key, checks that its public key matches the recorded certificate, and
+verifies each module signature against that certificate. A legacy manifest
+that fails those checks is invalidated. Changed inputs or damaged outputs move
+prior owned outputs to `.guampy/stale/` for preservation; they are never
+silently reused or deleted.
 Use `--dry-run` to inspect the complete plan without creating or changing
 files. The command is noninteractive and host-only; it never invokes ADB or
 queries or modifies a phone. It does not install, flash, or reboot a device.
@@ -56,9 +86,11 @@ scripts. The canonical host dependency list is
 [`manifests/host-dependencies.tsv`](manifests/host-dependencies.tsv), and the
 machine-readable Moto G9 Play profile is
 [`devices/motorola/guamp/profile.json`](devices/motorola/guamp/profile.json).
-`preflight --json` reports commands and known blockers. Host package versions
-not captured by the original build evidence remain distro prerequisites, not
-claimed historical pins.
+`preflight --json` reports general host commands;
+`preflight --full-build --json` checks the mandatory complete-build commands
+and headers. Host package
+versions not captured by the original build evidence remain distro
+prerequisites, not claimed historical pins.
 
 This guide separates recovered build steps from the historical details that
 remain unproven. Every build and staging script writes on the host only. None

@@ -14,8 +14,11 @@ Use `scripts/guampy doctor --json` for host-only output or provide `--adb PATH`
 to query one authorized device read-only. The report classifies observed
 fields as supported, unsupported, or unknown; serials are omitted unless
 `--include-serial` is explicitly supplied. Unknown boot slot, module
-signature, or cgroup details block a device-specific installation decision,
-not imply support.
+signature, or boot-image metadata block a device-specific installation
+decision, not imply support. The read-only cgroup diagnostic compares visible
+hybrid cgroup v1 mount options with cgroup v2 controller availability. It
+reports unknown when the kernel does not expose enough data and does not prove
+that a future service cgroup can be delegated or configured successfully.
 
 ## Recovered module set
 
