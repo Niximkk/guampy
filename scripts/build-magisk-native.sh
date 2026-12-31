@@ -19,10 +19,14 @@ if git -C "$GUAMP_MAGISK_SRC" submodule status --recursive | grep -Eq '^[+-U]'; 
   echo "Magisk submodules are not checked out at the pinned commits" >&2
   exit 1
 fi
-git -C "$GUAMP_MAGISK_SRC" apply --reverse --check "$ROOT/deploy/magisk/patches/0001-guamp-magisk-boot-compat.patch" || {
-  echo "Magisk source does not contain the recorded Guamp patch; run apply-magisk-patch.sh" >&2
-  exit 1
-}
+for patch in \
+  "$ROOT/deploy/magisk/patches/0001-guamp-magisk-boot-compat.patch" \
+  "$ROOT/deploy/magisk/patches/0002-magisk-build-python-compat.patch"; do
+  git -C "$GUAMP_MAGISK_SRC" apply --reverse --check "$patch" || {
+    echo "Magisk source does not contain $(basename -- "$patch"); run apply-magisk-patch.sh" >&2
+    exit 1
+  }
+done
 [[ -x $GUAMP_MAGISK_SRC/build.py ]] || { echo "Magisk build.py missing" >&2; exit 1; }
 [[ ! -e $GUAMP_MAGISK_SRC/native/out ]] || {
   echo "refusing to reuse Magisk native build output; use a fresh source checkout" >&2

@@ -1,0 +1,10 @@
+diff --git a/build.py b/build.py
+--- a/build.py
++++ b/build.py
+@@ -239,5 +239,5 @@ def run_cargo(cmds: list[str]):
+     ensure_paths()
+     env = os.environ.copy()
+-    env["PATH"] = f"{rust_sysroot / "bin"}{os.pathsep}{env["PATH"]}"
++    env["PATH"] = os.pathsep.join((str(rust_sysroot / "bin"), env["PATH"]))
+     env["CARGO_BUILD_RUSTFLAGS"] = f"-Z threads={min(8, cpu_count)}"
+     # Cargo calls executables in $RUSTROOT/lib/rustlib/$TRIPLE/bin, we need

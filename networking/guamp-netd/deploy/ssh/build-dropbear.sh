@@ -2,10 +2,10 @@
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-SOURCE_DIR="$SCRIPT_DIR/source"
+SOURCE_DIR=${GUAMP_DROPBEAR_SOURCE_DIR:-"$SCRIPT_DIR/source"}
 PATCH_FILE="$SCRIPT_DIR/patches/android-native-compat.patch"
 ADMIN_ALIAS_PATCH="$SCRIPT_DIR/patches/admin-alias.patch"
-OUT_DIR="$SCRIPT_DIR/bin"
+OUT_DIR=${GUAMP_DROPBEAR_OUT_DIR:-"$SCRIPT_DIR/bin"}
 BUILD_DIR=${GUAMP_BUILD_DIR:-"$SCRIPT_DIR/build/dropbear-2026.95"}
 NDK_ROOT=${GUAMP_ANDROID_NDK:?Set GUAMP_ANDROID_NDK to an Android NDK r21e installation}
 TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"

@@ -5,7 +5,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 NDK_ROOT=${GUAMP_ANDROID_NDK:?Set GUAMP_ANDROID_NDK to the Android NDK r21e installation}
 TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
 CC="$TOOLCHAIN/aarch64-linux-android30-clang"
-OUT_DIR="$SCRIPT_DIR/bin"
+OUT_DIR=${GUAMP_SSH_BIN_OUT_DIR:-"$SCRIPT_DIR/bin"}
 BUILD_DIR=${GUAMP_BUILD_DIR:-"$SCRIPT_DIR/build/shell-launcher"}
 
 test -x "$CC"

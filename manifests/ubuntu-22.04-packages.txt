@@ -1,0 +1,33 @@
+# Native Linux or WSL2 Ubuntu 22.04 x86_64 host packages.
+# Package versions are not pinned because the historical distro package set was
+# not captured. The exact tested current host versions are in
+# docs/reproducibility/HOST-VALIDATION.json.
+autoconf
+automake
+bc
+bison
+build-essential
+ca-certificates
+cpio
+curl
+file
+flex
+gpg
+gpgv
+gcc-aarch64-linux-gnu
+gcc-arm-linux-gnueabi
+git
+kmod
+libelf-dev
+libncurses-dev
+libssl-dev
+libtool
+make
+patch
+perl
+pkg-config
+python3
+tar
+unzip
+xz-utils
+zlib1g-dev

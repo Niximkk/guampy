@@ -8,8 +8,8 @@ Usage: ./scripts/guampy COMMAND [options]
 Commands:
   help                         Show this help.
   preflight [--json]           Check host prerequisites and known toolchain blockers.
-  bootstrap [--dir PATH] [--download] [--only COMPONENT]
-                               Verify cache or fetch pinned Go, NDK, and Zig inputs.
+  bootstrap [--dir PATH] [--sdk-dir PATH] [--download] [--only COMPONENT]
+                               Verify or fetch all pinned build toolchains.
   doctor [--json] [--adb PATH] [--include-serial]
                                Read-only host/device inventory. Device access is opt-in via --adb.
   validate                     Run repository checks that do not build or touch a device.
@@ -68,6 +68,7 @@ PY
       magisk-native) exec "$ROOT/scripts/build-magisk-native.sh" ;;
       magisk-overlay) exec "$ROOT/scripts/build-magisk-ramdisk-overlay.sh" ;;
       boot) exec "$ROOT/scripts/repack-guamp-boot.sh" ;;
+      dropbear-source) exec "$ROOT/scripts/fetch-dropbear-source.sh" ;;
       dropbear) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-dropbear.sh" ;;
       bash) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-bash.sh" ;;
       shell-launcher) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-shell-launcher.sh" ;;
@@ -76,7 +77,7 @@ PY
 Usage: scripts/guampy build COMPONENT
 Components: sources, patches, magisk-patch, runtime-go, netd, docker-cli, docker-compose,
 kernel, motorola-modules, audio-modules, wlan-module, sign-modules,
-libseccomp, runtime, dropbear, bash, shell-launcher, magisk-native,
+libseccomp, runtime, dropbear-source, dropbear, bash, shell-launcher, magisk-native,
 magisk-overlay, boot. Each delegates to an existing script and requires that
 script's documented GUAMP_* inputs. Run in the sequence in docs/BUILDING.md;
 output paths must be fresh. No device is contacted.

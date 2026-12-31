@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+
 : "${GUAMP_KERNEL_SRC:?Set GUAMP_KERNEL_SRC to the pinned kernel source tree}"
 : "${GUAMP_KERNEL_BUILD_DIR:?Set GUAMP_KERNEL_BUILD_DIR to the matching completed kernel output}"
 : "${GUAMP_UNSIGNED_MODULE_DIR:?Set GUAMP_UNSIGNED_MODULE_DIR to the flat directory of final, unsigned .ko files}"
@@ -44,6 +46,8 @@ for module in "${modules[@]}"; do
     echo "module vermagic does not match kernel release: $output" >&2
     exit 1
   }
+  python3 "$ROOT/scripts/verify-module-signature.py" \
+    --certificate "$cert" "$output" >/dev/null
 done
 
 (
