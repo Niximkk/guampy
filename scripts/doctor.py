@@ -5,6 +5,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = json.loads((ROOT / "devices/motorola/guamp/profile.json").read_text())
+HYBRID_V1_CONTROLLERS = {"cpu", "memory", "cpuset", "blkio", "cpuacct", "devices", "freezer"}
+
+
+def classify_cgroup_layout(v1_mount_options: str | None, cgroup2_controllers: str | None,
+                           cgroup2_mounts: int | None) -> dict:
+    """Classify only observable controller availability; missing observations stay unknown."""
+    if v1_mount_options is None or cgroup2_controllers is None or cgroup2_mounts is None:
+        return {"status": "unknown", "observed_v1_mount_options": v1_mount_options or "unavailable",
+                "observed_cgroup2_controllers": cgroup2_controllers or "unavailable",
+                "observed_cgroup2_mounts": cgroup2_mounts}
+    v1 = {token for token in re.split(r"[,;:\s]+", v1_mount_options) if token}
+    v2 = set(cgroup2_controllers.split())
+    missing_v1 = sorted(HYBRID_V1_CONTROLLERS - v1)
+    missing_v2 = [] if "pids" in v2 else ["pids"]
+    missing = missing_v1 + ["cgroup2:" + item for item in missing_v2]
+    status = "supported" if cgroup2_mounts > 0 and not missing else "unsupported"
+    return {"status": status, "observed_v1_mount_options": v1_mount_options,
+            "observed_cgroup2_controllers": sorted(v2), "observed_cgroup2_mounts": cgroup2_mounts,
+            "missing_required_controllers": missing}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -32,7 +51,7 @@ def main():
         print(json.dumps(out, indent=2) if a.json else f"Expected one authorized device, found {len(rows)}.")
         return 5
     serial = rows[0][0]
-    shell = 'printf "ROOT_UID=%s\\n" "$(id -u)"; printf "MODEL=%s\\n" "$(getprop ro.product.model)"; printf "CODENAME=%s\\n" "$(getprop ro.product.device)"; printf "ANDROID=%s\\n" "$(getprop ro.build.version.release)"; printf "FINGERPRINT=%s\\n" "$(getprop ro.build.fingerprint)"; printf "ARCH=%s\\n" "$(uname -m)"; printf "KERNEL=%s\\n" "$(uname -r)"; printf "SELINUX=%s\\n" "$(getenforce)"; printf "SLOT_SUFFIX=%s\\n" "$(getprop ro.boot.slot_suffix)"; printf "BOOTLOADER_LOCKED=%s\\n" "$(getprop ro.boot.flash.locked)"; printf "VERIFIED_BOOT_STATE=%s\\n" "$(getprop ro.boot.verifiedbootstate)"; printf "CGROUP2=%s\\n" "$(grep -c " - cgroup2 " /proc/mounts)"; printf "MAGISK=%s\\n" "$(magisk -v 2>/dev/null || true)"; printf "MODULE_COUNT=%s\\n" "$(find /vendor/lib/modules -type f -name "*.ko" 2>/dev/null | wc -l)"; for k in CONFIG_ANDROID_PARANOID_NETWORK CONFIG_MODULE_SIG_FORCE CONFIG_MODULE_SIG_ALL CONFIG_SPECULATIVE_PAGE_FAULT; do if [ -r /proc/config.gz ]; then v=$(zcat /proc/config.gz 2>/dev/null | grep -m1 "^$k=" || true); [ -n "$v" ] || v=not_set; else v=unavailable; fi; printf "KCONFIG_%s=%s\\n" "$k" "$v"; done'
+    shell = 'printf "ROOT_UID=%s\\n" "$(id -u)"; printf "MODEL=%s\\n" "$(getprop ro.product.model)"; printf "CODENAME=%s\\n" "$(getprop ro.product.device)"; printf "ANDROID=%s\\n" "$(getprop ro.build.version.release)"; printf "FINGERPRINT=%s\\n" "$(getprop ro.build.fingerprint)"; printf "ARCH=%s\\n" "$(uname -m)"; printf "KERNEL=%s\\n" "$(uname -r)"; printf "SELINUX=%s\\n" "$(getenforce)"; printf "SLOT_SUFFIX=%s\\n" "$(getprop ro.boot.slot_suffix)"; printf "BOOTLOADER_LOCKED=%s\\n" "$(getprop ro.boot.flash.locked)"; printf "VERIFIED_BOOT_STATE=%s\\n" "$(getprop ro.boot.verifiedbootstate)"; printf "CGROUP2=%s\\n" "$(grep -c " - cgroup2 " /proc/mounts)"; printf "CGROUP_V1_MOUNT_OPTIONS=%s\\n" "$(awk \'$3 == "cgroup" {printf "%s%s", sep, $4; sep=";"}\' /proc/mounts)"; printf "CGROUP2_CONTROLLERS=%s\\n" "$(cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null || true)"; printf "CGROUP2_SUBTREE_CONTROL=%s\\n" "$(cat /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || true)"; printf "MAGISK=%s\\n" "$(magisk -v 2>/dev/null || true)"; printf "MODULE_COUNT=%s\\n" "$(find /vendor/lib/modules -type f -name "*.ko" 2>/dev/null | wc -l)"; for k in CONFIG_ANDROID_PARANOID_NETWORK CONFIG_MODULE_SIG_FORCE CONFIG_MODULE_SIG_ALL CONFIG_SPECULATIVE_PAGE_FAULT; do if [ -r /proc/config.gz ]; then v=$(zcat /proc/config.gz 2>/dev/null | grep -m1 "^$k=" || true); [ -n "$v" ] || v=not_set; else v=unavailable; fi; printf "KCONFIG_%s=%s\\n" "$k" "$v"; done'
     try:
         raw = subprocess.run([adb, "-s", serial, "shell", "su -c '" + shell.replace("'", "'\\''") + "'"], capture_output=True, text=True, timeout=25, check=True).stdout
     except (OSError, subprocess.SubprocessError) as e:
@@ -45,6 +64,9 @@ def main():
     model, codename, android = values.get("MODEL", ""), values.get("CODENAME", ""), values.get("ANDROID", "")
     fingerprint, arch, kernel, selinux = values.get("FINGERPRINT", ""), values.get("ARCH", ""), values.get("KERNEL", ""), values.get("SELINUX", "")
     cgroup = values.get("CGROUP2", "0").isdigit() and int(values.get("CGROUP2", "0")) > 0
+    cgroup2_count = int(values["CGROUP2"]) if values.get("CGROUP2", "").isdigit() else None
+    cgroup_check = classify_cgroup_layout(values.get("CGROUP_V1_MOUNT_OPTIONS"),
+                                           values.get("CGROUP2_CONTROLLERS"), cgroup2_count)
     magisk = values.get("MAGISK") or None
     expected = PROFILE["reported_device"]
     checks = [
@@ -56,6 +78,8 @@ def main():
         {"name":"kernel_release", "status":"supported" if kernel == expected["kernel_release"] else "unsupported" if kernel else "unknown", "observed":kernel},
         {"name":"selinux", "status":"supported" if selinux == "Enforcing" else "unsupported" if selinux else "unknown", "observed":selinux},
         {"name":"cgroup2_source_visible", "status":"supported" if cgroup else "unknown", "observed":cgroup},
+        {"name":"hybrid_cgroup_layout", **cgroup_check,
+         "observed_cgroup2_subtree_control":values.get("CGROUP2_SUBTREE_CONTROL", "unavailable")},
         {"name":"firmware_build", "status":"supported" if expected["firmware_build_family"] in fingerprint else "unknown", "observed":fingerprint or "unavailable"},
         {"name":"boot_slot", "status":"unknown", "observed":values.get("SLOT_SUFFIX") or "unreported; blank does not prove single-slot"},
         {"name":"bootloader_state", "status":"unknown", "observed_locked":values.get("BOOTLOADER_LOCKED") or "unreported", "observed_verified_boot":values.get("VERIFIED_BOOT_STATE") or "unreported"},

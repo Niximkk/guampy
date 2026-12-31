@@ -7,7 +7,9 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -17,6 +19,13 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_TEMPLATE = ROOT / "config/build-all.example.json"
+STAGE_MANIFEST_SCHEMA = 2
+
+
+class BuildInterrupted(Exception):
+    def __init__(self, signum: int):
+        self.signum = signum
+        super().__init__(f"build interrupted by signal {signum}")
 
 
 def sha256(path: Path) -> str:
@@ -129,7 +138,9 @@ class Orchestrator:
               ("Qualcomm audio modules", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_ANDROID_TOP=self.src / "android-tree", GUAMP_CLANG_BIN=tc / "clang-r383902b/bin", GUAMP_NDK_BIN=sdk / "ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin")),
               ("Qualcomm WLAN module", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_ANDROID_TOP=self.src / "android-tree", GUAMP_CLANG_BIN=tc / "clang-r383902b/bin", GUAMP_NDK_BIN=sdk / "ndk/21.4.7075529/toolchains/llvm/prebuilt/linux-x86_64/bin")),
               ("module signing", env(GUAMP_KERNEL_SRC=self._git("kernel"), GUAMP_KERNEL_BUILD_DIR=self.kernel, GUAMP_UNSIGNED_MODULE_DIR=self.modules_unsigned, GUAMP_SIGNED_MODULE_DIR=self.modules_signed))],
-              ["kernel/arch/arm64/boot/Image", "kernel/Module.symvers", "kernel/System.map", "kernel/vendor-modules-signed"], [self.kernel]),
+              ["kernel/arch/arm64/boot/Image", "kernel/Module.symvers", "kernel/System.map", "kernel/vendor-modules-signed",
+               "kernel/certs/signing_key.pem", "kernel/certs/signing_key.x509", "kernel/scripts/sign-file",
+               "kernel/include/config/kernel.release"], [self.kernel]),
           ("libseccomp", [("static ARM64 libseccomp", env(GUAMP_LIBSECCOMP_SRC=self._git("libseccomp"), GUAMP_LIBSECCOMP_OUT=self.libseccomp, GUAMP_ZIG_ARCHIVE=self.tc / "zig-linux-x86_64-0.13.0.tar.xz", JOBS=self.cfg["jobs"]))], ["libseccomp-arm64/lib/libseccomp.a"], [self.libseccomp]),
           ("runtime", [("Moby/containerd/runc", env(GUAMP_MOBY_SRC=self._git("moby"), GUAMP_CONTAINERD_SRC=self._git("containerd"), GUAMP_RUNC_SRC=self._git("runc"), GUAMP_LIBSECCOMP_PREFIX=self.libseccomp, GUAMP_ZIG=self.tc / "installed/zig-0.13.0/zig", GUAMP_RUNC_CC=ROOT / "scripts/zig-aarch64-linux-musl-cc", GUAMP_RUNTIME_GO=self.w / "go-runtime/goroot/bin/go", GUAMP_RUNC_GO=tc / "go-1.22.11/bin/go", GUAMP_RUNTIME_OUT=self.runtime, GUAMP_BUILD_TIME=self.cfg["build_time"]))], ["runtime"], [self.runtime]),
           ("ssh", [("verified Dropbear sources", env(GUAMP_DROPBEAR_SOURCE_DIR=self.sshsrc / "dropbear")),
@@ -182,7 +193,8 @@ class Orchestrator:
         missing = [key for key in ("base_boot", "vintf_matrix") if not self.cfg["private_inputs"][key]]
         if missing:
             raise ValueError("complete build requires readable private_inputs: " + ", ".join(missing) + "; no compilation was started")
-        result = subprocess.run([str(ROOT / "scripts/preflight.py"), "--json"], text=True, capture_output=True)
+        preflight = [str(ROOT / "scripts/preflight.py"), "--json", "--full-build"]
+        result = subprocess.run(preflight, text=True, capture_output=True)
         try:
             report = json.loads(result.stdout)
         except json.JSONDecodeError:
@@ -279,7 +291,8 @@ class Orchestrator:
                 "patched_source_state": patched,
                 "source_revisions": source_revisions}
 
-    def _outputs(self, paths: list[Path], stage: str | None = None) -> dict[str, str]:
+    def _legacy_outputs(self, paths: list[Path], stage: str | None = None) -> dict[str, str]:
+        """Read the v1 content-only representation for explicit safe migration."""
         out: dict[str, str] = {}
         source_state = self._pinned_source_state() if stage == "sources" else {}
         for path in paths:
@@ -296,6 +309,149 @@ class Orchestrator:
                     elif child.is_file():
                         out[str(child.relative_to(self.w))] = sha256(child)
         return out
+
+    def _legacy_compatible_outputs(self, paths: list[Path], stage: str | None = None) -> dict[str, str]:
+        """Project current outputs onto paths recorded by the v1 stage schema."""
+        legacy = self._legacy_outputs(paths, stage)
+        if stage == "kernel-modules":
+            # V2 adds signer identity and verification tools to the output set.
+            # V1 did not hash these; migration validates key/certificate pairing
+            # and verifies all existing module signatures before recording them.
+            for rel in ("kernel/certs/signing_key.pem", "kernel/certs/signing_key.x509",
+                        "kernel/scripts/sign-file", "kernel/include/config/kernel.release"):
+                legacy.pop(rel, None)
+        return legacy
+
+    def _outputs(self, paths: list[Path], stage: str | None = None) -> dict[str, dict[str, Any]]:
+        """Capture contents, file modes, directory modes, and symlink identity."""
+        out: dict[str, dict[str, Any]] = {}
+        source_state = self._pinned_source_state() if stage == "sources" else {}
+        for path in paths:
+            key = str(path.relative_to(self.w))
+            if stage == "sources" and path.is_dir() and (path / ".git").exists():
+                out[key] = {"kind": "git", "revision": source_state.get(path.name, git_revision(path))}
+                continue
+            if stage == "patches" and path.is_dir() and (path / ".git").exists():
+                diff = subprocess.check_output(["git", "-C", str(path), "diff", "--binary", "HEAD"])
+                out[key] = {"kind": "git-diff", "sha256": hashlib.sha256(diff).hexdigest()}
+                continue
+            candidates = [path]
+            if path.is_dir() and not path.is_symlink():
+                candidates.extend(sorted(path.rglob("*")))
+            for item in candidates:
+                st = item.lstat()
+                item_key = str(item.relative_to(self.w))
+                mode = format(stat.S_IMODE(st.st_mode), "04o")
+                if stat.S_ISLNK(st.st_mode):
+                    target = os.readlink(item)
+                    out[item_key] = {"kind": "symlink", "mode": mode, "target": target,
+                                     "sha256": hashlib.sha256(("symlink:" + target).encode()).hexdigest()}
+                elif stat.S_ISDIR(st.st_mode):
+                    out[item_key] = {"kind": "directory", "mode": mode}
+                elif stat.S_ISREG(st.st_mode):
+                    out[item_key] = {"kind": "file", "mode": mode, "sha256": sha256(item)}
+                else:
+                    raise ValueError(f"unsupported artifact type in stage output: {item}")
+        return out
+
+    def _legacy_modes_valid(self, name: str, outputs: list[Path]) -> bool:
+        """Check executable and secret-key invariants before upgrading a v1 cache."""
+        executable_outputs = {
+            "bootstrap": ["toolchains/installed/go-1.22.11/bin/go", "toolchains/installed/go-1.26.4/bin/go",
+                          "toolchains/installed/zig-0.13.0/zig", "toolchains/installed/clang-r383902b/bin/clang"],
+            "runtime-go": ["go-runtime/goroot/bin/go"],
+            "network-daemon": ["guamp-netd"],
+            "docker-clis": ["docker", "docker-compose"],
+            "runtime": ["runtime/moby/dockerd", "runtime/containerd/containerd",
+                        "runtime/containerd/containerd-shim-runc-v2", "runtime/runc/runc-guamp"],
+            "ssh": ["ssh-bin/dropbear", "ssh-bin/dropbearkey", "ssh-bin/guamp-ssh-password",
+                    "ssh-bin/scp", "ssh-bin/bash", "ssh-bin/guampy-shell"],
+            "magisk-native": ["sources/sources/magisk/native/out/arm64-v8a/magiskboot",
+                              "sources/sources/magisk/native/out/x86_64/magiskboot"],
+        }
+        for rel in executable_outputs.get(name, []):
+            path = self.w / rel
+            if not path.is_file() or not os.access(path, os.X_OK):
+                return False
+        for root in outputs:
+            if not root.exists() and not root.is_symlink():
+                return False
+            candidates = [root]
+            if root.is_dir() and not root.is_symlink():
+                candidates.extend(root.rglob("*"))
+            for path in candidates:
+                st = path.lstat()
+                if not stat.S_ISLNK(st.st_mode) and stat.S_IMODE(st.st_mode) & 0o022:
+                    return False
+        signing_key = self.kernel / "certs/signing_key.pem"
+        if name == "kernel-modules":
+            certificate = self.kernel / "certs/signing_key.x509"
+            sign_file = self.kernel / "scripts/sign-file"
+            release_file = self.kernel / "include/config/kernel.release"
+            signed_dir = self.kernel / "vendor-modules-signed"
+            if not all(path.is_file() for path in (signing_key, certificate, sign_file, release_file)):
+                return False
+            if (not stat.S_ISREG(signing_key.lstat().st_mode) or
+                    stat.S_IMODE(signing_key.lstat().st_mode) != 0o600 or
+                    not os.access(sign_file, os.X_OK)):
+                return False
+            modules = sorted(signed_dir.glob("*.ko"))
+            if not modules:
+                return False
+            try:
+                key_public = subprocess.run(
+                    ["openssl", "pkey", "-in", str(signing_key), "-pubout", "-outform", "DER"],
+                    check=True, capture_output=True).stdout
+                cert_pem = subprocess.run(
+                    ["openssl", "x509", "-in", str(certificate), "-pubkey", "-noout"],
+                    check=True, capture_output=True).stdout
+                cert_public = subprocess.run(
+                    ["openssl", "pkey", "-pubin", "-outform", "DER"],
+                    input=cert_pem, check=True, capture_output=True).stdout
+                if not key_public or key_public != cert_public:
+                    return False
+                subprocess.run(
+                    [sys.executable, str(ROOT / "scripts/verify-module-signature.py"),
+                     "--certificate", str(certificate), *map(str, modules)],
+                    check=True, capture_output=True, text=True)
+            except (OSError, subprocess.SubprocessError):
+                return False
+        return True
+
+    def _manifest_status(self, name: str, fingerprint: str, legacy_fingerprint: str,
+                         outputs: list[Path]) -> str:
+        p = self._manifest_path(name)
+        if not p.is_file(): return "invalid"
+        try: data = json.loads(p.read_text())
+        except (OSError, json.JSONDecodeError): return "invalid"
+        try:
+            current_outputs = self._outputs(outputs, name)
+            legacy_outputs = self._legacy_compatible_outputs(outputs, name)
+        except (FileNotFoundError, OSError, ValueError):
+            return "invalid"
+        if data.get("schema_version") == STAGE_MANIFEST_SCHEMA:
+            return "valid" if (data.get("fingerprint") == fingerprint and data.get("outputs") == current_outputs and
+                                bool(data.get("outputs")) and isinstance(data.get("generation"), str) and
+                                data.get("generation") and self._semantic_ok(name)) else "invalid"
+        if data.get("schema_version") == 1 and name != "artifact-validation":
+            if (data.get("fingerprint") == legacy_fingerprint and data.get("outputs") == legacy_outputs and
+                    bool(data.get("outputs")) and self._legacy_modes_valid(name, outputs) and self._semantic_ok(name)):
+                return "migrate"
+        return "invalid"
+
+    def _write_stage_manifest(self, name: str, fingerprint: str, inputs: dict[str, Any],
+                              outputs: dict[str, dict[str, Any]], duration: float,
+                              generation: str | None = None) -> str:
+        generation = generation or hashlib.sha256(
+            f"{name}:{fingerprint}:{time.time_ns()}".encode()).hexdigest()
+        record = {"schema_version": STAGE_MANIFEST_SCHEMA, "stage": name, "fingerprint": fingerprint,
+                  "generation": generation, "inputs": self._safe_inputs(inputs),
+                  "outputs": outputs, "duration_seconds": duration}
+        tmp = self._manifest_path(name).with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        os.chmod(tmp, 0o600)
+        tmp.replace(self._manifest_path(name))
+        return generation
 
     def _semantic_ok(self, name: str) -> bool:
         if name != "patches": return True
@@ -321,13 +477,6 @@ class Orchestrator:
             result["private_inputs_declared"] = sorted(private)
         return result
 
-    def _valid(self, name: str, fingerprint: str, outputs: list[Path]) -> bool:
-        p = self._manifest_path(name)
-        if not p.is_file(): return False
-        try: data = json.loads(p.read_text())
-        except (OSError, json.JSONDecodeError): return False
-        return data.get("fingerprint") == fingerprint and data.get("outputs") == self._outputs(outputs, name) and bool(data.get("outputs")) and self._semantic_ok(name)
-
     def _run(self, name: str, commands: list[tuple[str, dict[str, str]]], expected: list[str]) -> None:
         print(f"==> {name}", flush=True)
         for title, extra in commands:
@@ -345,9 +494,30 @@ class Orchestrator:
             with log.open("ab") as stream:
                 stream.write(("\n\n$ " + " ".join(cmd) + "\n").encode())
                 stream.flush()
-                result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
-            if result.returncode:
-                raise RuntimeError(f"stage {name} failed during {title} (exit {result.returncode}); inspect {log}")
+                child = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                         start_new_session=True)
+                try:
+                    returncode = child.wait()
+                except (KeyboardInterrupt, BuildInterrupted) as interrupted:
+                    signum = interrupted.signum if isinstance(interrupted, BuildInterrupted) else signal.SIGINT
+                    try:
+                        os.killpg(child.pid, signum)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        child.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        try: os.killpg(child.pid, signal.SIGTERM)
+                        except ProcessLookupError: pass
+                        try:
+                            child.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            try: os.killpg(child.pid, signal.SIGKILL)
+                            except ProcessLookupError: pass
+                            child.wait()
+                    raise
+            if returncode:
+                raise RuntimeError(f"stage {name} failed during {title} (exit {returncode}); inspect {log}")
         missing = [p for p in expected if not (self.w / p).exists()]
         if missing: raise RuntimeError(f"stage {name} reported success but expected outputs are missing: {', '.join(missing)}")
 
@@ -377,12 +547,19 @@ class Orchestrator:
             lock.close()
             raise RuntimeError(f"another build is using workspace {self.w}") from exc
         try:
-            return self._execute_locked()
+            previous_term = signal.getsignal(signal.SIGTERM)
+            def on_sigterm(signum, _frame):
+                raise BuildInterrupted(signum)
+            signal.signal(signal.SIGTERM, on_sigterm)
+            try:
+                return self._execute_locked()
+            finally:
+                signal.signal(signal.SIGTERM, previous_term)
         finally:
             lock.close()
 
     def _execute_locked(self) -> int:
-        start_all = time.monotonic(); completed: dict[str, str] = {}; stage_records = []
+        start_all = time.monotonic(); completed: dict[str, str] = {}; legacy_completed: dict[str, str] = {}; stage_records = []
         previous_final = self.w / "build-manifest.json"
         if previous_final.exists():
             stale_manifest = self.state / "stale" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") / "build-manifest.json"
@@ -393,16 +570,32 @@ class Orchestrator:
         for name, commands, expected, owned in self.plan:
             inputs = self._inputs(name, completed)
             fingerprint = hashlib.sha256(canonical(inputs)).hexdigest()
+            legacy_inputs = self._inputs(name, legacy_completed)
+            legacy_fingerprint = hashlib.sha256(canonical(legacy_inputs)).hexdigest()
             output_paths = [self.w / p for p in expected]
             verify_started = time.monotonic()
-            if self._valid(name, fingerprint, output_paths):
-                outputs = self._outputs(output_paths, name); digest = hashlib.sha256(canonical(outputs)).hexdigest()
+            cache_status = self._manifest_status(name, fingerprint, legacy_fingerprint, output_paths)
+            if cache_status in ("valid", "migrate"):
+                outputs = self._outputs(output_paths, name)
+                legacy_outputs = self._legacy_compatible_outputs(output_paths, name)
+                legacy_digest = hashlib.sha256(canonical(legacy_outputs)).hexdigest()
                 previous = json.loads(self._manifest_path(name).read_text())
-                print(f"==> {name}: verified and resumed (manifest + {len(outputs)} output checks)", flush=True)
-                completed[name] = digest; stage_records.append({"name": name, "status": "resumed", "fingerprint": fingerprint, "inputs": self._safe_inputs(inputs), "outputs": outputs,
+                if cache_status == "migrate":
+                    generation = self._write_stage_manifest(name, fingerprint, inputs, outputs,
+                                                            previous.get("duration_seconds", 0))
+                    status = "migrated-v1"
+                else:
+                    generation = previous["generation"]
+                    status = "resumed"
+                print(f"==> {name}: {status}; verified manifest + {len(outputs)} mode-aware outputs", flush=True)
+                completed[name] = hashlib.sha256(canonical({"generation": generation, "outputs": outputs})).hexdigest()
+                legacy_completed[name] = legacy_digest
+                stage_records.append({"name": name, "status": status, "fingerprint": fingerprint, "generation": generation, "inputs": self._safe_inputs(inputs), "outputs": outputs,
                     "duration_seconds": previous.get("duration_seconds", 0), "verification_duration_seconds": round(time.monotonic() - verify_started, 3)})
                 continue
-            present = [p for p in owned if p.exists()]
+            # A dangling symlink is still an owned stale artifact and must be
+            # quarantined before its replacement stage runs.
+            present = [p for p in owned if p.exists() or p.is_symlink()]
             if present:
                 stale_dir = self.state / "stale" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ") / name
                 stale_dir.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -416,23 +609,24 @@ class Orchestrator:
             self._run(name, commands, expected)
             duration = round(time.monotonic() - started, 3)
             outputs = self._outputs(output_paths, name)
+            legacy_outputs = self._legacy_compatible_outputs(output_paths, name)
             if not outputs: raise RuntimeError(f"stage {name} produced no checksum-addressable outputs")
-            digest = hashlib.sha256(canonical(outputs)).hexdigest()
-            record = {"schema_version": 1, "stage": name, "fingerprint": fingerprint, "inputs": self._safe_inputs(inputs), "outputs": outputs, "duration_seconds": duration}
-            tmp = self._manifest_path(name).with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n"); os.chmod(tmp, 0o600); tmp.replace(self._manifest_path(name))
-            completed[name] = digest; stage_records.append({"name": name, "status": "built", "fingerprint": fingerprint, "outputs": outputs, "duration_seconds": duration, "verification_duration_seconds": 0})
+            legacy_digest = hashlib.sha256(canonical(legacy_outputs)).hexdigest()
+            generation = self._write_stage_manifest(name, fingerprint, inputs, outputs, duration)
+            completed[name] = hashlib.sha256(canonical({"generation": generation, "outputs": outputs})).hexdigest()
+            legacy_completed[name] = legacy_digest
+            stage_records.append({"name": name, "status": "built", "fingerprint": fingerprint, "generation": generation, "outputs": outputs, "duration_seconds": duration, "verification_duration_seconds": 0})
         artifact_hashes = {}
         for record in stage_records:
             if record["name"] in ("sources", "patches"):
                 continue
             for key, digest in record["outputs"].items():
                 artifact = self.w / key
-                if artifact.is_file() and not artifact.is_symlink():
-                    artifact_hashes[key] = digest
+                if artifact.is_file() and not artifact.is_symlink() and digest.get("kind") == "file":
+                    artifact_hashes[key] = digest["sha256"]
         source_state = next((record["outputs"] for record in stage_records if record["name"] == "sources"), {})
         patch_state = next((record["outputs"] for record in stage_records if record["name"] == "patches"), {})
-        final = {"schema_version": 1, "project": "Guampy", "build_kind": "host-only complete artifact set", "created_utc": datetime.now(timezone.utc).isoformat(),
+        final = {"schema_version": 2, "stage_manifest_schema": STAGE_MANIFEST_SCHEMA, "project": "Guampy", "build_kind": "host-only complete artifact set", "created_utc": datetime.now(timezone.utc).isoformat(),
                  "host": {"platform": sys.platform, "machine": os.uname().machine, "release": os.uname().release,
                           "tools": {name: self._version(name) for name in ("gcc", "g++", "ld", "make", "python3")}},
                 "source_revisions": self._source_state(), "stages": stage_records,
@@ -457,6 +651,9 @@ def main() -> int:
     try:
         cfg, workspace = load_config(args.config.resolve())
         return Orchestrator(cfg, workspace, args.dry_run).execute()
+    except BuildInterrupted as exc:
+        print(f"guampy build all: interrupted by signal {exc.signum}; completed stage manifests remain resumable", file=sys.stderr)
+        return 128 + exc.signum
     except KeyboardInterrupt:
         print("guampy build all: interrupted; completed stage manifests remain resumable", file=sys.stderr)
         return 130

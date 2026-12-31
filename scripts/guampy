@@ -7,7 +7,8 @@ Usage: ./scripts/guampy COMMAND [options]
 
 Commands:
   help                         Show this help.
-  preflight [--json]           Check host prerequisites and known toolchain blockers.
+  preflight [--json] [--full-build]
+                               Check general host tools or every build-all prerequisite.
   bootstrap [--dir PATH] [--sdk-dir PATH] [--download] [--only COMPONENT]
                                Verify or fetch all pinned build toolchains.
   doctor [--json] [--adb PATH] [--include-serial]
@@ -47,7 +48,7 @@ for path in (root/'scripts').glob('*.py'):
     ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
 PY
     then echo "validation failed: Python syntax" >&2; exit 4; fi
-    if ! (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_build_all.py'); then
+    if ! (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests); then
       echo "validation failed: build orchestrator tests" >&2; exit 4
     fi
     if ! (cd "$ROOT/networking/guamp-netd" && go test ./...); then echo "validation failed: Go tests" >&2; exit 4; fi
