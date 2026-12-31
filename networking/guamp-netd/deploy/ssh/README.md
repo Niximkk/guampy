@@ -82,6 +82,9 @@ personal username or hostname is included in the public defaults.
 
 The optional MOTD is limited to interactive PTY logins and prints the Guampy
 version file, Android release, architecture, and kernel release dynamically.
+Its lines are `Guampy VERSION`, `Android RELEASE | ARCH | Linux KERNEL`, and
+`Host: HOSTNAME`. The device version value is read from the persistent version
+file, which should contain one version line.
 It also prints the SSH-only prompt hostname described above.
 Set `GUAMP_SSH_MOTD=0` near the top of the persistent `.bashrc` to disable it.
 It uses only Android system utilities and Bash built-ins.
@@ -211,9 +214,10 @@ The four expected containers remained active, Pi-hole DNS A/AAAA queries
 passed over UDP/TCP via WLAN, Portainer and Pi-hole Web responded, Tailscale
 reported its self node online, and SELinux remained Enforcing.
 
-Successful password authentication was not tested because the existing
-password was not available to the test client; the verifier itself was
-preserved and an incorrect password was rejected. Tailnet peer access, DNS
+The operator manually validated successful password authentication with
+Windows OpenSSH while public-key authentication was disabled; no credential
+was recorded. The verifier itself was preserved and an incorrect password
+was rejected. Tailnet peer access, DNS
 from an external peer, exit-node forwarding, and subnet routing were not
 validated by these WLAN tests. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
 for component-specific evidence.
@@ -230,7 +234,14 @@ and Docker Compose commands succeeded. After installing bash-completion
 2.16.0, Docker top-level and container subcommands, live container names,
 image names, `docker compose`, and the `docker-compose` wrapper all completed
 without helper errors. Filename completion, Ctrl+R history search, and
-bracketed paste remained functional. A valid password login was not tested.
+bracketed paste remained functional. During the MOTD formatting check, the
+version file on the device contained an unintended trailing `n`; the formatter
+was confirmed to emit real line feeds, and the device metadata was corrected.
+The MOTD format now explicitly labels the dynamic Android release. A Windows
+OpenSSH PTY showed the expected three-line MOTD and configured SSH-only prompt
+hostname. The hostname was changed through the existing helper; Android's
+global hostname remained unchanged. The per-device hostname is not in public
+defaults.
 
 Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP
 200; Pi-hole DNS resolved A and AAAA records. Pi-hole, Portainer, Tailscale,

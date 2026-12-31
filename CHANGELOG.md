@@ -44,21 +44,25 @@ explicitly listed in the release notes.
   commands, SCP, persistent history, Compose access, service availability,
   and SELinux Enforcing. The configured hostname and private network values
   are intentionally omitted from public documentation.
+- Corrected the interactive MOTD to label the dynamically detected Android
+  release. Windows OpenSSH showed the expected output after correcting a
+  malformed version value in device metadata. The operator also separately
+  confirmed password authentication with public-key authentication disabled;
+  no credential was recorded.
 
 The Windows OpenSSH test used an interactive PTY with bracketed-paste markers;
 clipboard delivery through the PowerShell UI was not automated. The completion
 framework added about 1.4–2.1 ms per shell in the same 30-launch no-PTY timing
-loop. Terminal resizing was not re-tested in this update. Password login,
-external tailnet access, exit-node forwarding, and subnet routing remain
-unvalidated.
+loop. Terminal resizing was not re-tested in this update. External tailnet
+access, exit-node forwarding, and subnet routing remain unvalidated.
 
 Hardware validation on the reference Moto G9 Play confirmed alias and root
 public-key login, UID 0, unknown-user rejection, incorrect-password rejection,
 interactive Bash, Readline Tab/Ctrl+R, persistent history, terminal resizing,
 Docker/Compose command access, quiet remote commands, and SCP upload/download.
 Generic filename and Docker-specific completion were hardware validated after
-integrating bash-completion 2.16.0. A valid password login was not tested
-because the operator's existing password was not available to the test client.
+integrating bash-completion 2.16.0. The operator separately validated password
+login with Windows OpenSSH while public-key authentication was disabled.
 The Dropbear host key, authorized key, and password-verifier files matched the
 protected pre-change backup.
 
@@ -66,8 +70,8 @@ Pi-hole DNS A/AAAA queries passed over UDP and TCP via WLAN; Pi-hole Web and
 Portainer returned their expected HTTP responses. Docker, containerd,
 guamp-netd, Dropbear, Pi-hole, Portainer, Snowflake and Tailscale were
 operational, Tailscale reported its self node online, and SELinux remained
-Enforcing. External tailnet peer access, exit-node forwarding, subnet routing,
-and successful password authentication remain unvalidated.
+Enforcing. External tailnet peer access, exit-node forwarding, and subnet
+routing remain unvalidated.
 
 ## [0.1.0-alpha.1] - 2026-12-29
 
