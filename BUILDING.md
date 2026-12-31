@@ -1,16 +1,69 @@
 # Reproducing Guampy
 
+## Start here
+
+Use the host-side entry point from a Linux checkout (native Linux or WSL2):
+
+```sh
+./scripts/guampy help
+./scripts/guampy preflight
+./scripts/guampy bootstrap --dir "$HOME/.cache/guampy/toolchains" --download
+./scripts/guampy doctor --json
+```
+
+`bootstrap` downloads and verifies checksum-pinned Go, Android NDK, and Zig
+archives only when `--download` is supplied. It extracts only the verified Zig
+archive; Go and NDK archives are left intact for explicit build inputs. It
+does not compile code, access ADB, or change the device. `doctor` does not invoke ADB unless an
+explicit `--adb PATH` is supplied. The unified commands delegate to existing
+scripts. The canonical host dependency list is
+[`manifests/host-dependencies.tsv`](manifests/host-dependencies.tsv), and the
+machine-readable Moto G9 Play profile is
+[`devices/motorola/guamp/profile.json`](devices/motorola/guamp/profile.json).
+`preflight --json` reports commands and known blockers. Host package versions
+not captured by the original build evidence remain distro prerequisites, not
+claimed historical pins.
+
 This guide separates recovered build steps from the historical details that
 remain unproven. Every build and staging script writes on the host only. None
 uses ADB, installs services, changes SELinux, reboots, or flashes a device.
 
 ## Host tools
 
-The observed host was Linux. The build needs Git, Bash, GNU make, GCC/G++,
+The observed host was Linux; native Linux and WSL2 are the supported host
+classes. The build needs Git, Bash, GNU make, GCC/G++,
 Python 3, OpenSSL, `pkg-config`, `modinfo`, `depmod`, `file`, `readelf`, and
 standard archive/hash tools. The original host distribution and exact GCC and
 binutils package versions were not recorded. That host package set remains a
 reproducibility variable.
+
+`manifests/host-dependencies.tsv` is the concise dependency manifest. The
+`scripts/guampy preflight [--json]` command checks the host and available
+commands. `scripts/guampy bootstrap --dir PATH --download` fetches and verifies
+Go 1.22.11, Go 1.26.4, Android NDK r21e, and Zig 0.13.0; without `--download`, it
+checks a cache without network access. Extract the verified Go and NDK archives
+into a fresh local toolchain directory before using their binaries:
+
+```sh
+CACHE="$HOME/.cache/guampy/toolchains"
+TOOLS="$PWD/build/toolchains"
+mkdir -p "$TOOLS/go1.22.11" "$TOOLS/go1.26.4" "$TOOLS/ndk"
+tar -xzf "$CACHE/go1.22.11.linux-amd64.tar.gz" --strip-components=1 -C "$TOOLS/go1.22.11"
+tar -xzf "$CACHE/go1.26.4.linux-amd64.tar.gz" --strip-components=1 -C "$TOOLS/go1.26.4"
+unzip -q "$CACHE/android-ndk-r21e-linux-x86_64.zip" -d "$TOOLS/ndk"
+"$CACHE/zig-0.13.0/zig" version
+```
+
+The Go and NDK archive hashes are checked by bootstrap before the files are
+placed in the cache. Do not reuse an existing extraction directory.
+
+The Clang archive checksum is known but
+its original acquisition URL was not captured. Zig 0.13.0 is fetched from
+`ziglang.org` and checked against the official
+[Zig release index](https://ziglang.org/download/index.json) SHA-256 recorded
+in `manifests/versions.tsv`. This verifies the official release archive, but
+does not prove it matches the original workspace archive byte-for-byte. The
+ONDK r29.3 historical archive checksum remains unavailable.
 
 ## Build order
 
@@ -55,6 +108,10 @@ GUAMP_RUNC_SRC="$PWD/build/pinned-sources/sources/runc" \
 Use a new disposable destination for each build. `verify-pins.sh` applies the
 kernel and runtime patches to those source trees. Source archives and build
 outputs are not checked into Guampy.
+
+`scripts/guampy build COMPONENT` delegates to existing component scripts and
+does not fill in missing `GUAMP_*` inputs. Follow the order below and use the
+explicit environment variables shown for each build.
 
 ## Go runtime toolchains
 
@@ -225,7 +282,8 @@ GUAMP_MOBY_SRC=/src/moby \
 GUAMP_CONTAINERD_SRC=/src/containerd \
 GUAMP_RUNC_SRC=/src/runc \
 GUAMP_LIBSECCOMP_PREFIX=/opt/libseccomp-arm64 \
-GUAMP_RUNC_CC=/opt/aarch64-linux-musl-cc \
+GUAMP_ZIG="$HOME/.cache/guampy/toolchains/zig-0.13.0/zig" \
+GUAMP_RUNC_CC="$PWD/scripts/zig-aarch64-linux-musl-cc" \
 GUAMP_RUNTIME_GO=/build/go-runtime/bin/go \
 GUAMP_RUNC_GO=/opt/go1.22.11/bin/go \
 GUAMP_RUNTIME_OUT="$PWD/build/runtime" \
@@ -239,6 +297,23 @@ Runc's public source patch matches the functional installed code, but its clean
 build hash also differs. These remaining binary differences have not been
 isolated to exact build/link inputs; no missing functional source delta was
 found in the audited trees.
+
+The static ARM64 libseccomp workflow is
+`scripts/build-libseccomp-arm64.sh`. It checks libseccomp v2.5.6 and Zig
+0.13.0, builds for `aarch64-linux-musl`, and installs a static archive to a
+new prefix. Zig can be provisioned by the checksum-verifying bootstrap helper;
+the build script verifies the archive itself, extracts to a private temporary
+directory, and applies file/debug prefix maps. Two builds with the same
+verified inputs on the recorded WSL2 host produced an identical archive hash;
+this does not establish cross-host byte identity. Record the version and
+source revision in the build manifest:
+
+```sh
+GUAMP_LIBSECCOMP_SRC=/src/libseccomp \
+GUAMP_LIBSECCOMP_OUT="$PWD/build/libseccomp-arm64" \
+GUAMP_ZIG_ARCHIVE="$HOME/.cache/guampy/toolchains/zig-linux-x86_64-0.13.0.tar.xz" \
+./scripts/build-libseccomp-arm64.sh
+```
 
 The device Docker CLI is Docker 27.5.1, source commit
 `9f9e4058019a37304dc6572ffcbb409d529b59d8`; the official static ARM64 archive
@@ -254,6 +329,29 @@ GUAMP_DOCKER_COMPOSE_OUT="$PWD/build/docker-compose" ./scripts/fetch-docker-comp
 
 These are verified release artifacts; this records no source compilation
 claim for either binary.
+
+## Build provenance and artifact checks
+
+Record source revisions, tool versions, explicit input hashes, and output
+hashes as machine-readable JSON. Absolute paths are not serialized:
+
+```sh
+python3 scripts/write-build-manifest.py --output build/provenance.json \
+  --source kernel=/src/kernel --source moby=/src/moby \
+  --tool clang=/opt/clang/bin/clang --tool go=/opt/go/bin/go \
+  --input kernel-config=kernel/configs/guamp-arm64.config \
+  --artifact kernel-image=build/kernel/arch/arm64/boot/Image
+python3 scripts/validate-artifacts.py build/provenance.json \
+  --artifact-path kernel-image=build/kernel/arch/arm64/boot/Image
+```
+
+For ELF outputs add `--elf KEY`; for modules add `--module KEY` and
+`--vermagic 4.19.157-perf+`. Artifact files are supplied explicitly to the
+validator, so the JSON remains portable and contains no local filesystem
+paths. A raw kernel `Image` is not ELF; the boot repacker separately compares
+the extracted kernel, ramdisk, and DTB. Functional reproducibility means the
+documented inputs produce compatible behavior; it does not promise byte-
+identical artifacts.
 
 ## Dropbear and runtime staging
 

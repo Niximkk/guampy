@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${GUAMP_ZIG:?Set GUAMP_ZIG to the checksum-verified Zig 0.13.0 binary from guampy bootstrap}"
+version=$("$GUAMP_ZIG" version)
+[[ $version == 0.13.0 ]] || { echo "runc cross compiler requires Zig 0.13.0; got $version" >&2; exit 3; }
+exec "$GUAMP_ZIG" cc -target aarch64-linux-musl "$@"

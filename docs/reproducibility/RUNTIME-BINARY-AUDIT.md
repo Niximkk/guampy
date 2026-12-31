@@ -15,8 +15,9 @@ Linux, statically linked. These are the public, non-secret build facts:
 
 Containerd's resolved module graph and runc's vendored dependencies are pinned
 by their source commits. Runc also requires the observed static libseccomp
-2.5.6 build and Zig 0.13.0 ARM64-musl wrapper; the original Zig archive hash
-was not saved. Docker CLI and Compose use checksum-verified official release
+2.5.6 build and Zig 0.13.0 ARM64-musl wrapper. The original Zig archive hash
+was not saved; current bootstrap verifies the official release archive by the
+SHA-256 published in Zig's download index. Docker CLI and Compose use checksum-verified official release
 artifacts, so this project does not claim those two were rebuilt from source.
 
 No source change is considered missing merely because the containerd, shim,

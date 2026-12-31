@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "purpose": "Host environment used to validate the alpha.3 reproducibility tooling; not a recovered historical minimum or a complete kernel build environment.",
+  "observed_on": "2026-12-30",
+  "host": {
+    "distribution": "Ubuntu 22.04.5 LTS",
+    "execution": "WSL2",
+    "kernel_release": "6.6.87.2-microsoft-standard-WSL2",
+    "architecture": "x86_64"
+  },
+  "host_tools": {
+    "bash": "5.1.16",
+    "git": "2.34.1",
+    "make": "4.3",
+    "gcc": "11.4.0",
+    "g++": "11.4.0",
+    "python3": "3.10.12",
+    "pkg-config": "0.29.2",
+    "go": "1.26.4",
+    "zig": "0.13.0"
+  },
+  "validation_scope": [
+    "guampy help/preflight/host-only doctor",
+    "guamp-netd go test, go test -race, and go vet",
+    "Zig wrapper compiled a C probe and readelf identified it as ELF64 AArch64",
+    "static ARM64 libseccomp 2.5.6 built twice from the same verified inputs; archive SHA-256 matched across runs and members were verified AArch64",
+    "Markdown local-link checks and Python/Shell syntax checks"
+  ],
+  "repeated_build_evidence": {
+    "component": "static ARM64 libseccomp 2.5.6",
+    "zig_archive_sha256": "d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea",
+    "artifact_sha256_each_run": "ed3485ff094dba03a2242055bfb77e713fc24c93f477d39e6fd9530ffaf33270",
+    "result": "byte-identical across two runs on this host after debug/source path normalization; this does not imply cross-host byte identity"
+  },
+  "not_validated": [
+    "fresh-host acquisition of the full Android Clang archive",
+    "Magisk ONDK acquisition because the historical package checksum is unavailable",
+    "full kernel, vendor module, Magisk native, and boot image rebuilds in this validation pass",
+    "any device inventory or hardware operation"
+  ]
+}

@@ -55,9 +55,11 @@ proprietary firmware is included.
   validated without manual service restarts for ICMP, TCP ports 53/8022/8080/
   9000, Portainer HTTP, Pi-hole Web, and Pi-hole DNS A/AAAA record resolution.
   This does not validate SSH authentication, old-listener removal, DNS IPv6
-  transport, or external Tailscale behavior.
-- External tailnet peer access, real exit-node traffic, and subnet routing on
-  the destination WLAN remain unvalidated.
+  transport, exit-node forwarding, or subnet routing.
+- The operator reports SSH access through Tailscale from a mobile phone
+  outside the local network. This is not independent validation; remote DNS,
+  exit-node traffic, and subnet routing on the destination WLAN remain
+  unvalidated.
 - The kernel clean build has matching exports and symbol names but retains
   documented metadata/output hash differences; this is not a bit-for-bit
   reproducibility claim.

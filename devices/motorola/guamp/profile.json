@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "profile_id": "motorola-guamp-android11-arm64",
+  "support_status": "validated_reference_profile",
+  "reported_device": {
+    "manufacturer": "Motorola",
+    "model_family": "Moto G9 Play",
+    "codename": "guamp",
+    "android_release": "11",
+    "userspace_architecture": "arm64-v8a",
+    "kernel_release": "4.19.157-perf+",
+    "firmware_build_family": "MMI-RPX31.Q2-58-17-7-5",
+    "selinux": "enforcing",
+    "root_solution": "Magisk",
+    "cgroup_requirements": [
+      "cgroup v2 source hierarchy visible to setup",
+      "hybrid view exposes cpu, memory, cpuset, blkio, cpuacct, devices, freezer, unified",
+      "unified pids controller available"
+    ],
+    "kernel_requirements": [
+      "CONFIG_ANDROID_PARANOID_NETWORK",
+      "CONFIG_MODULE_SIG_FORCE",
+      "CONFIG_MODULE_SIG_ALL",
+      "CONFIG_SPECULATIVE_PAGE_FAULT",
+      "namespaces, cgroups, overlayfs, veth, bridge/netfilter, TUN and seccomp support"
+    ],
+    "boot_metadata": {
+      "boot_image": "operator supplied, firmware matched, Magisk patched",
+      "dtb_dtbo_vbmeta": "exact partition and compatibility metadata not public; inspect on target",
+      "slot": "unknown until read-only device inventory"
+    }
+  },
+  "validation_scope": "This profile records one validated device family and observed software constraints. A matching codename alone is insufficient to establish compatibility."
+}

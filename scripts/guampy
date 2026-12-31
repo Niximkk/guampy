@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+usage() {
+  cat <<'EOF'
+Usage: ./scripts/guampy COMMAND [options]
+
+Commands:
+  help                         Show this help.
+  preflight [--json]           Check host prerequisites and known toolchain blockers.
+  bootstrap [--dir PATH] [--download] [--only COMPONENT]
+                               Verify cache or fetch pinned Go, NDK, and Zig inputs.
+  doctor [--json] [--adb PATH] [--include-serial]
+                               Read-only host/device inventory. Device access is opt-in via --adb.
+  validate                     Run repository checks that do not build or touch a device.
+  validate-stage PATH          Validate a host-side staging tree and SHA256SUMS.
+  build COMPONENT              Delegate to an existing pinned component build/fetch script.
+  stage --help                 Show staging prerequisites; staging writes only to the host.
+
+Exit codes: 0 success, 2 usage error, 3 prerequisite or compatibility blocker,
+4 validation failure, 5 device access/inventory failure.
+EOF
+}
+die_usage() { echo "error: $*" >&2; exit 2; }
+cmd=${1:-help}; [[ $# -eq 0 ]] || shift
+case "$cmd" in
+  help|-h|--help) usage ;;
+  preflight) exec python3 "$ROOT/scripts/preflight.py" "$@" ;;
+  bootstrap) exec "$ROOT/scripts/bootstrap-toolchains.sh" "$@" ;;
+  doctor) exec python3 "$ROOT/scripts/doctor.py" "$@" ;;
+  validate-stage) exec python3 "$ROOT/scripts/validate-staging.py" "$@" ;;
+  validate)
+    [[ $# -eq 0 ]] || die_usage "validate takes no options"
+    if ! bash -n "$ROOT"/scripts/*.sh "$ROOT/scripts/guampy" "$ROOT/scripts/zig-aarch64-linux-musl-cc"; then echo "validation failed: shell syntax" >&2; exit 4; fi
+    if ! python3 -m json.tool "$ROOT/devices/motorola/guamp/profile.json" >/dev/null ||
+       ! python3 -m json.tool "$ROOT/networking/guamp-netd/config.example.json" >/dev/null ||
+       ! python3 -m json.tool "$ROOT/networking/guamp-netd/config.manual.example.json" >/dev/null; then
+      echo "validation failed: JSON syntax" >&2; exit 4
+    fi
+    if ! python3 - "$ROOT" <<'PY'
+import ast, pathlib, sys
+root=pathlib.Path(sys.argv[1])
+for path in (root/'scripts').glob('*.py'):
+    ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+PY
+    then echo "validation failed: Python syntax" >&2; exit 4; fi
+    if ! (cd "$ROOT/networking/guamp-netd" && go test ./...); then echo "validation failed: Go tests" >&2; exit 4; fi
+    if ! git -C "$ROOT" diff --check HEAD --; then echo "validation failed: whitespace" >&2; exit 4; fi
+    echo "Host-side repository validation passed. No build or device access performed."
+    ;;
+  build)
+    component=${1:-}; [[ $# -le 1 ]] || die_usage "build accepts one component"
+    case "$component" in
+      netd) exec "$ROOT/scripts/build-guamp-netd.sh" ;;
+      sources) exec "$ROOT/scripts/fetch-pinned-sources.sh" ;;
+      patches) exec "$ROOT/scripts/verify-pins.sh" ;;
+      magisk-patch) exec "$ROOT/scripts/apply-magisk-patch.sh" ;;
+      runtime-go) exec "$ROOT/scripts/build-runtime-go-toolchain.sh" ;;
+      docker-cli) exec "$ROOT/scripts/fetch-docker-cli.sh" ;;
+      docker-compose) exec "$ROOT/scripts/fetch-docker-compose.sh" ;;
+      kernel) exec "$ROOT/scripts/build-kernel.sh" ;;
+      motorola-modules) exec "$ROOT/scripts/build-motorola-modules.sh" ;;
+      audio-modules) exec "$ROOT/scripts/build-audio-modules.sh" ;;
+      wlan-module) exec "$ROOT/scripts/build-wlan-module.sh" ;;
+      sign-modules) exec "$ROOT/scripts/sign-kernel-modules.sh" ;;
+      libseccomp) exec "$ROOT/scripts/build-libseccomp-arm64.sh" ;;
+      runtime) exec "$ROOT/scripts/build-runtime-components.sh" ;;
+      magisk-native) exec "$ROOT/scripts/build-magisk-native.sh" ;;
+      magisk-overlay) exec "$ROOT/scripts/build-magisk-ramdisk-overlay.sh" ;;
+      boot) exec "$ROOT/scripts/repack-guamp-boot.sh" ;;
+      dropbear) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-dropbear.sh" ;;
+      bash) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-bash.sh" ;;
+      shell-launcher) exec "$ROOT/networking/guamp-netd/deploy/ssh/build-shell-launcher.sh" ;;
+      --help|"")
+        cat <<'EOF'
+Usage: scripts/guampy build COMPONENT
+Components: sources, patches, magisk-patch, runtime-go, netd, docker-cli, docker-compose,
+kernel, motorola-modules, audio-modules, wlan-module, sign-modules,
+libseccomp, runtime, dropbear, bash, shell-launcher, magisk-native,
+magisk-overlay, boot. Each delegates to an existing script and requires that
+script's documented GUAMP_* inputs. Run in the sequence in docs/BUILDING.md;
+output paths must be fresh. No device is contacted.
+EOF
+        ;;
+      *) die_usage "unknown build component: $component" ;;
+    esac
+    ;;
+  stage)
+    case ${1:-} in
+      --help) echo "Host-only staging: set required GUAMP_* artifact/config inputs, then run scripts/stage-android-runtime.sh. See docs/INSTALLATION.md." ;;
+      "") exec "$ROOT/scripts/stage-android-runtime.sh" ;;
+      *) die_usage "stage accepts only --help; set GUAMP_* inputs then run with no arguments" ;;
+    esac
+    ;;
+  *) die_usage "unknown command: $cmd" ;;
+esac

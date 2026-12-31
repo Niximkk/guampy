@@ -40,7 +40,7 @@ the integration adds no Android binary dependency.
 - Bash targets Android API 30 / ARM64 with the same NDK r21e compiler convention. Its GNU Readline 8.3 copy is built into Bash; no separate readline runtime library is required.
 - Go 1.22.11 Linux amd64 archive observed in the source workspace had SHA-256 `0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e061724b1719991`.
 - The installed `guamp-netd` build metadata reports Go 1.26.4. Its official Linux amd64 archive SHA-256 is recorded in `docs/reproducibility/CHECKSUMS.sha256`; this is a separate toolchain from the one observed for Moby, containerd, and runc.
-- The runc static cross-compiler wrapper called Zig 0.13.0 and targeted `aarch64-linux-musl`. No original Zig package/archive checksum was preserved; set `GUAMP_RUNC_CC` explicitly and record the toolchain supplied to a build.
+- The runc static cross-compiler wrapper called Zig 0.13.0 and targeted `aarch64-linux-musl`. The original workspace archive digest was not preserved. The current bootstrap pins the official Linux x86_64 archive SHA-256 from Zig's release index; this verifies the named upstream archive and does not claim historical byte identity. Set `GUAMP_RUNC_CC` explicitly and record the compiler in build provenance.
 
 These checksums record observed local inputs; the archives themselves are excluded. Obtain toolchains from their official distributors and verify checksums independently before use. The kernel build's full environment, vendor source availability, and module signing inputs are not fully reconstructible from this repository alone.
 

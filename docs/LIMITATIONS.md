@@ -8,12 +8,12 @@
 - Automatic service recovery was observed after reboot. No pre-unlock checks
   were performed, so startup before first unlock is not established.
 - A WLAN IPv4 address change through Android Settings was validated on 2026-12-29 without manually restarting services. ICMP returned 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 then 200; and Pi-hole DNS resolved A and AAAA records.
-- That test does not establish SSH authentication, removal of listeners bound to the former address, DNS transport over IPv6, access from an external tailnet peer, exit-node forwarding, or subnet routing. Switching between different WLAN networks and prolonged stability also remain unvalidated.
+- That WLAN test does not establish SSH authentication, removal of listeners bound to the former address, DNS transport over IPv6, exit-node forwarding, or subnet routing. Switching between different WLAN networks remains unvalidated.
 - SFTP is not included in the installed Dropbear build; SCP is the documented transfer method.
 - The native Bash shell and configurable UID 0 SSH alias were installed and hardware-tested on the reference Moto G9 Play. Public-key login for the alias and root recovery, unknown-name rejection, incorrect-password rejection, Readline Tab/Ctrl+R, persistent history, terminal resizing, Docker/Compose, quiet remote commands, SCP, a Dropbear supervisor restart, WLAN service access, and SELinux Enforcing were confirmed.
 - The operator manually validated successful password authentication with Windows OpenSSH while public-key authentication was disabled. No credential is included in the repository; the password-verifier file was preserved byte-for-byte, and an invalid password was rejected in a separate test.
 - SSH host keys, authorized keys, and the password verifier matched the protected pre-deployment backup. The existing containers and two Docker volumes remained present. No reboot or flash was performed during this SSH implementation validation.
-- Tailscale's local self status was online, but external peer access, tailnet DNS transport, exit-node forwarding, and subnet routing remain unvalidated. WLAN DNS tests do not establish those tailnet behaviors.
+- The operator reports extended normal operation and successful external access through Tailscale, including SSH from a personal mobile phone outside the local network. This is an operator-reported observation, not independent test evidence. Remote DNS, exit-node forwarding, subnet routing, and startup before first unlock remain unvalidated. WLAN DNS tests do not establish those tailnet behaviors.
 - No mDNS responder or `guamp.local` configuration is included. Android's existing mDNS service may already own UDP 5353.
 - Power-on from charger mode or after power loss was not validated.
 - Portainer HTTP is unencrypted.

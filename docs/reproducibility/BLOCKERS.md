@@ -33,7 +33,9 @@ staging automation can proceed without pending external tailnet tests.
    local DWARF source paths differ. The exact byte contribution to `.rodata`
    is not fully attributed, but export CRCs and the symbol-name set match; no
    functional source delta is evidenced. Exact host GCC/binutils package
-   versions and the aggregate Android vendor manifest were not retained.
+   versions and the aggregate Android vendor manifest were not retained. The
+   Clang r383902b archive digest is recorded, but its original acquisition URL
+   is unknown; a clean host must supply the trusted archive and verify it.
 4. Motorola/audio/WLAN module source revisions and observed build order are
    pinned, and a matching-key signer successfully signed all 51 recovered
    unsigned module artifacts against the newly generated kernel key. Clean
@@ -42,9 +44,12 @@ staging automation can proceed without pending external tailnet tests.
    fresh modules on-device requires installing and booting the matching kernel;
    host-side build workflows do not do this. OEM trust certificates and
    compatible firmware must be privately supplied.
-5. The runc wrapper used Zig 0.13.0 for `aarch64-linux-musl`, but no original
-   Zig archive hash was recorded. The runtime build script accepts an explicit
-   compiler path and does not claim that this toolchain is pinned by checksum.
+5. The official Zig 0.13.0 Linux x86_64 archive is now pinned by the SHA-256
+   published in Zig's release index and fetched by `scripts/guampy bootstrap`.
+   The original local archive digest was not preserved, so historical
+   byte-identity remains unknown. Magisk ONDK r29.3 is downloaded by the
+   pinned Magisk `build.py ndk` flow, but its historical checksum is not
+   available; do not call that package checksum-verified.
 6. The exact Magisk source revision and patch are recovered, and native ARM64
    targets compiled in a clean source clone using local ONDK r29.3. Its
    package checksum was not retained. The installed `overlay.d` layout and

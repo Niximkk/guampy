@@ -1,5 +1,10 @@
 # Reproducibility records
 
+Begin with the root `BUILDING.md` and `scripts/guampy preflight`. It is the
+canonical command order; this directory records evidence and remaining
+uncertainty rather than duplicating component instructions. The machine-
+readable device profile is `devices/motorola/guamp/profile.json`.
+
 - `IMPLEMENTATION-INVENTORY.md` maps installed binaries/configuration to
   repository sources and distinguishes direct evidence from reconstructed
   examples and unknown historical details.

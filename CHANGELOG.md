@@ -8,6 +8,21 @@ explicitly listed in the release notes.
 
 ## [Unreleased]
 
+### Added
+
+- A host-side `scripts/guampy` entry point for preflight, checksum-verified
+  bootstrap, read-only diagnostics, delegated component builds, validation,
+  and host staging.
+- A machine-readable Moto G9 Play device profile, host dependency manifest,
+  build provenance format, artifact/staging validators, and WSL2 host
+  validation record.
+- A clean-source static ARM64 libseccomp build workflow. Zig 0.13.0 acquisition
+  uses the official release-index checksum; Magisk ONDK's unavailable
+  historical checksum remains a documented blocker.
+- Recovered historical containerd deployment evidence and explicit boundaries
+  between hardware-validated operation, host build checks, and untested
+  first-time installation/rollback procedures.
+
 ## [0.1.0-alpha.2] - 2026-12-30
 
 ### Added

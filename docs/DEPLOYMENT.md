@@ -17,9 +17,16 @@ Do not run deployment scripts on an active appliance as a test. The provided sup
 
 Save the active binaries, configuration, Magisk scripts, runtime metadata, and application data using device-appropriate methods. Build replacement components at pinned revisions, validate patch application and tests off-device, then schedule a maintenance window. Upgrade one component at a time and verify the Docker API, storage mounts, namespace relationships, and published ports before continuing.
 
-## Rollback
+## Rollback guidance (not validated end-to-end)
 
-Restore the prior binaries, configuration, and supervisor scripts from the device backup. Keep the Docker data root and application volumes intact; do not remove or recreate containers as a generic rollback step. Start the previous containerd and dockerd pair in their original shared namespaces, then inspect service logs and health. Kernel rollback is device-specific and requires a tested recovery image/boot path; this repository does not automate it.
+The earlier containerd rollout script preserved selected binaries and staged
+replacements, but no complete rollback was validated. For any future
+maintenance, a device owner must first create and verify a firmware-matched
+backup and recovery path. Keep the Docker data root and application volumes
+intact; do not remove or recreate containers as a generic rollback step.
+Restoring binaries or restarting supervisors is device-specific. Kernel
+rollback requires a tested recovery image/boot path; this repository does not
+automate it.
 
 ## Portainer and SSH
 

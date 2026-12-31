@@ -1,5 +1,13 @@
 # Recovery and rollback notes
 
+## What is verified
+
+The historical reference installation used Magisk startup, persistent state
+under `/data/adb/homeserver`, and a preserved ADB recovery path. Host-side
+runtime staging and local boot-image repacking were validated. These facts do
+not validate a generic partition-write or rollback command for another
+firmware build.
+
 No automated flashing or bootloader recovery is provided. Build scripts only
 create host-side artifacts. The device tested by the original project was not
 changed during this repository preparation. The boot repack sequence is now

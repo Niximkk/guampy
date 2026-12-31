@@ -23,6 +23,11 @@ reproducibility work. The original device's kernel and Android environment are
 platform inputs; this repository does not claim that every device can run the
 same deployment.
 
+For build/bootstrap order and prerequisites, start at the root
+[`BUILDING.md`](../BUILDING.md). The compatibility checker reads the profile
+at [`devices/motorola/guamp/profile.json`](../devices/motorola/guamp/profile.json);
+its unknown results require device-owner review rather than inferred support.
+
 ## Runtime and isolation
 
 Magisk service scripts supervise Docker, containerd, `guamp-netd`, and native
@@ -80,5 +85,7 @@ The existing runtime was left in place during SSH deployment. The reference
 device kept its four expected containers running, Tailscale reported its self
 node online, Portainer and Pi-hole Web responded over WLAN, and Pi-hole DNS A
 and AAAA queries succeeded over UDP and TCP. SELinux remained Enforcing.
-External tailnet peer access, real exit-node traffic, and subnet forwarding on
-the destination WLAN remain pending and are not inferred from the WLAN tests.
+The operator reports SSH access through Tailscale from a mobile phone outside
+the local network; this is not independent validation. Remote DNS, real
+exit-node traffic, and subnet forwarding on the destination WLAN remain
+pending and are not inferred from WLAN tests.

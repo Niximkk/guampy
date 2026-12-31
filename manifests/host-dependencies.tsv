@@ -1,0 +1,24 @@
+# name	version	required	provisioning	notes
+host-shell	version not historically pinned	yes	Linux distribution package	Bash is the documented host shell; tested in WSL2 Ubuntu.
+git	version not historically pinned	yes	Linux distribution package	Source acquisition uses immutable Git revisions.
+make	version not historically pinned	yes	Linux distribution package	GNU Make is used by Kbuild and upstream projects.
+gcc-g++	version not historically pinned	yes	Linux distribution package	Host compiler versions were not retained; exact byte reproduction is not claimed.
+python3	version not historically pinned	yes	Linux distribution package	Vendor Kbuild requires python3; some builds create a temporary python shim.
+pkg-config	version not historically pinned	yes	Linux distribution package	Used by the runc/libseccomp cross build.
+kernel-build-tools	bc, bison, flex, perl, cpio	conditional	Linux distribution packages	Required by the pinned Kbuild flow; exact package versions were not retained.
+binutils	ar, ld, readelf, strip	conditional	Linux distribution packages	Kernel and artifact validation utilities; exact package versions were not retained.
+kmod	modinfo, depmod	conditional	Linux distribution package	Module metadata and dependency checks.
+core-utilities	file, find, nproc, sha256sum, tar, xz, unzip	conditional	Linux distribution packages	Used by build, staging, and validation scripts and for extracting the NDK ZIP.
+autoconf	version not historically pinned	conditional	Linux distribution package	Required with automake/libtoolize when bootstrapping libseccomp from git archive.
+automake	version not historically pinned	conditional	Linux distribution package	Required by pinned libseccomp autogen.sh.
+libtoolize	version not historically pinned	conditional	Linux distribution package	Required by pinned libseccomp autogen.sh.
+curl	version not historically pinned	conditional	Linux distribution package	Only needed for optional checksum-verified bootstrap downloads.
+openssl	version not historically pinned	conditional	Linux distribution package	Signature verification and upstream source steps.
+adb	platform-tools	optional	Android SDK platform-tools	Only read-only inventory command; never invoked by build or install.
+zig	0.13.0	conditional	verified bootstrap archive	Official Zig release index SHA-256 is pinned; historical local archive identity was not retained.
+go-bootstrap	compatible Go version; exact historical version unknown	conditional	operator host toolchain	GOROOT_BOOTSTRAP must be supplied; build helper verifies it runs but the exact original version was not recorded.
+go-runtime	1.22.11	conditional	verified archive	Source archive used to build the patched Guampy runtime toolchain.
+go-netd	1.26.4	conditional	verified archive	Builds guamp-netd.
+android-ndk	r21e / 21.4.7075529	conditional	verified archive	Android ARM64 builds and kernel linker.
+android-clang	r383902b	conditional	verified archive	Kernel LLVM toolchain; archive checksum is recorded in CHECKSUMS.sha256.
+magisk-ondk	r29.3	conditional	Magisk build.py	Generated from pinned Magisk sources; ONDK archive checksum was not retained.

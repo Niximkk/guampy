@@ -8,6 +8,15 @@ Android compatibility claim. Root, a compatible kernel, matching vendor
 modules, SELinux policy, cgroup layout, firmware, and boot integration are
 device-specific prerequisites.
 
+The machine-readable form is
+[`devices/motorola/guamp/profile.json`](../devices/motorola/guamp/profile.json).
+Use `scripts/guampy doctor --json` for host-only output or provide `--adb PATH`
+to query one authorized device read-only. The report classifies observed
+fields as supported, unsupported, or unknown; serials are omitted unless
+`--include-serial` is explicitly supplied. Unknown boot slot, module
+signature, or cgroup details block a device-specific installation decision,
+not imply support.
+
 ## Recovered module set
 
 The public build scripts reproduce the observed set: 21 Motorola modules, 29

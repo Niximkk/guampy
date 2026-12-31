@@ -105,7 +105,26 @@ subnet values remain private. Replace the documentation subnet in
 
 ## Validation
 
+For a new zero-context session, read `README.md`, then this file,
+`docs/ARCHITECTURE.md`, `docs/COMPATIBILITY.md`,
+`docs/reproducibility/README.md`, and root `BUILDING.md`. Run
+`scripts/guampy help` and `scripts/guampy preflight` before build work. For
+device inventory, use `scripts/guampy doctor --json` without `--adb` first;
+querying the device requires an explicit ADB path and Magisk shell
+authorization. Device queries are read-only and serial output is opt-in. Use
+`scripts/guampy build COMPONENT` only after following the dependency order and
+setting the delegated script's documented inputs. Staging writes host files
+only.
+
 Run Go unit/race/vet commands from `networking/guamp-netd`, shell syntax checks for changed scripts, patch checks against pinned sources, YAML parsing for Compose files, and `git diff --check`. Report which checks actually ran. A host build or test does not prove Android/device behavior. Never claim complete or bit-for-bit reproducibility without an independent clean-room result.
+
+The machine-readable device profile is a compatibility reference, not a
+codename-only allowlist. Mark unavailable fields unknown; never infer
+bootloader, slot, module signature, firmware compatibility, or SELinux support
+from codename. Do not export serials, Android IDs, network addresses, auth
+state, or raw diagnostic logs by default. Operator-reported external tailnet
+access is not independent verification of DNS, exit-node, subnet-route, or
+pre-unlock startup behavior.
 
 ## Device safety
 

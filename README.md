@@ -138,11 +138,13 @@ There is no universal kernel image or one-click installer. Firmware, boot images
 
 Start with the [installation workflow](docs/INSTALLATION.md) and [compatibility notes](docs/COMPATIBILITY.md). Confirm the exact device and firmware inputs before preparing artifacts. The workflow is host-side until an operator deliberately follows device-specific installation steps; review the [recovery notes](docs/RECOVERY.md) first.
 
+For host setup and a read-only profile check, use `./scripts/guampy help`, then `./scripts/guampy preflight`; see [BUILDING.md](BUILDING.md) for toolchain bootstrap and the ordered build inputs. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
+
 Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole and Tailscale require user-supplied configuration. Do not commit credentials or device state.
 
 ## Build from source
 
-The [build guide](BUILDING.md) documents the pinned inputs and the full order for preparing sources, building the kernel and modules, signing modules, building runtime components, and staging host-side artifacts. The scripts do not flash or install artifacts on a device.
+The [build guide](BUILDING.md) documents the pinned inputs and the full order for preparing sources, building the kernel and modules, signing modules, building runtime components, and staging host-side artifacts. `scripts/guampy` dispatches common preflight, build, validation, and staging actions to the existing scripts. The scripts do not flash or install artifacts on a device.
 
 For a quick host-only `guamp-netd` check and build from the repository root:
 
@@ -159,9 +161,9 @@ The current evidence is specific to the reference device profile. After reboot, 
 
 On 2026-12-29, a WLAN IPv4 address change made in Android Settings was validated without manually restarting services: ICMP had 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP 200; and Pi-hole DNS resolved A and AAAA records.
 
-The WLAN address-change test alone does not establish SSH authentication, removal of listeners bound to the previous address, DNS transport over IPv6, external Tailscale peer access, exit-node forwarding, or subnet routing. Separate SSH checks are summarized below and in the [validation matrix](docs/reproducibility/MATRIX.md). Switching between different WLAN networks and prolonged stability also remain unvalidated. See [known limitations](docs/LIMITATIONS.md) for the complete boundary.
+The WLAN address-change test alone does not establish SSH authentication, removal of listeners bound to the previous address, DNS transport over IPv6, exit-node forwarding, or subnet routing. Separate SSH checks are summarized below and in the [validation matrix](docs/reproducibility/MATRIX.md). Switching between different WLAN networks remains unvalidated. See [known limitations](docs/LIMITATIONS.md) for the complete boundary.
 
-The optional Bash/Readline SSH shell and configurable administrative alias were installed and tested on the reference Moto G9 Play. Public-key logins for the configured alias and `root`, interactive editing/history, terminal resizing, Docker/Compose, remote commands, and SCP passed. An incorrect password and unknown username were rejected; the operator separately validated successful password authentication with Windows OpenSSH while disabling public-key authentication. Pi-hole DNS over UDP and TCP also passed via WLAN. External tailnet peer access, exit-node forwarding, and subnet routing remain pending. See the [validation matrix](docs/reproducibility/MATRIX.md) for the scope and evidence.
+The optional Bash/Readline SSH shell and configurable administrative alias were installed and tested on the reference Moto G9 Play. Public-key logins for the configured alias and `root`, interactive editing/history, terminal resizing, Docker/Compose, remote commands, and SCP passed. An incorrect password and unknown username were rejected; the operator separately validated successful password authentication with Windows OpenSSH while disabling public-key authentication. Pi-hole DNS over UDP and TCP also passed via WLAN. The operator reports SSH access through Tailscale from a mobile phone outside the local network; this is not independent validation of remote DNS, exit-node forwarding, or subnet routing. See the [validation matrix](docs/reproducibility/MATRIX.md) for the scope and evidence.
 
 ## Documentation
 

@@ -23,4 +23,4 @@ Go	go.dev	r1.22.11	-	SHA256 0fc88d966d33896384fbde56e9a8d80a305dc17a9f48f1832e06
 Go (guamp-netd)	go.dev	r1.26.4	-	SHA256 1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f	Official archive; installed binary build metadata observed; no toolchain archive included
 Bash	gnu.org/gnu/bash	5.3 + bash53-001..020	PATCHLEVEL 20	SHA256 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba; patch hashes in networking/guamp-netd/deploy/ssh/patches/bash-5.3p20.sha256	GNU GPL-3.0-or-later; source and signed patches fetched at build time
 Readline	gnu.org/gnu/readline	8.3 bundled with Bash 5.3	-	Included in pinned Bash source archive and patch set	GNU GPL-3.0-or-later; no separate library or runtime dependency
-Zig (runc cross compiler)	ziglang	0.13.0	-	-	Observed wrapper target aarch64-linux-musl; original archive checksum unknown
+Zig (runc cross compiler)	ziglang	0.13.0	-	Official Linux x86_64 archive SHA-256 d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea	Official checksum from ziglang.org/download/index.json; original workspace archive identity remains unknown; cross target aarch64-linux-musl
