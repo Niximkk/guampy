@@ -29,11 +29,12 @@ explicitly listed in the release notes.
 
 ### Changed
 
-- Kept Readline bracketed paste enabled. The PowerShell/Windows OpenSSH
-  interactive PTY reproduced `^J` for embedded line feeds inside explicit
-  bracketed-paste markers. Readline then executed both pasted lines on Enter;
-  unbracketed CR/LF input submitted lines separately. This is expected
-  bracketed-paste rendering, so no PTY or Readline workaround was needed.
+- Kept Readline bracketed paste enabled and added an Android-only minimal
+  `TERMCAP` cursor-up capability for xterm, screen, and tmux sessions. This
+  uses Readline's upstream termcap support so multiline pastes render as
+  editable screen lines without auto-execution or a source patch. The
+  behavior was compared with Ubuntu Bash using the same Windows OpenSSH client
+  and validated on the Moto G9 Play.
 - Integrated bash-completion 2.16.0 with its upstream compatibility layer,
   pinned archive and extracted-file checksums, upstream license notice, and
   lazy Docker completion loading. Hardware tests completed Docker subcommands,

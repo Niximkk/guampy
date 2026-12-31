@@ -96,17 +96,31 @@ That mode lets Readline treat a delimited paste as pasted text instead of
 interpreting embedded editing-key sequences. Do not disable it or change PTY
 termios flags globally to work around a client-specific paste symptom.
 
-When Readline displays `^J` inside a paste, it is showing an embedded line-feed
-(control-J) in the bracketed paste buffer. On the reference Moto G9 Play, an
-interactive Windows OpenSSH PTY reproduced this by sending a two-line payload
-inside the bracketed-paste begin/end markers: Readline displayed `^J` between
-the lines, and Enter executed both lines. An unbracketed CR/LF input submitted
-the lines separately without `^J`. The observed display is expected bracketed
-paste behavior, not a termios or shell defect. The test exercised Windows
-OpenSSH and the device PTY, but did not automate a clipboard paste in the
-PowerShell UI; client clipboard translation may vary. Bracketed paste remains
-enabled. The observed PTY had canonical input, signal handling, echo, and
-`icrnl` enabled; no global terminal flags were changed.
+GNU Readline 8.3 displays an embedded line feed as `^J` when its terminal
+capabilities do not include cursor-up (`up`). Its redisplay code can represent
+the embedded newline as a screen line break when that capability is available.
+Android has no terminfo database, and this Bash build uses Readline's bundled
+termcap implementation. Windows OpenSSH reports `TERM=xterm-256color`, but that
+name alone does not provide capabilities on Android. In a controlled comparison
+using the same Windows OpenSSH client, Ubuntu's terminfo-backed Bash displayed
+the paste as two lines while Android displayed `^J` until `up` was supplied.
+
+The Guampy profile now supplies a minimal ANSI termcap entry for xterm, screen,
+and tmux terminal names when `TERMCAP` is unset. It adds only `up=\E[A`, uses
+the upstream termcap interface, and leaves an operator-provided `TERMCAP`
+untouched. This makes multiline paste render as visible lines without changing
+Readline's bracketed-paste mode, termios flags, or execution behavior. Pasted
+commands remain editable and are not run until Enter is pressed. Other
+terminal types are unchanged and may retain the `^J` display if they lack an
+equivalent cursor-up capability.
+
+On the reference Moto G9 Play, a two-command paste through Windows OpenSSH
+rendered as two editable lines and was canceled without execution. Arrow-key
+editing, insertion and deletion, Ctrl+R history search, Tab completion, and a
+live PTY resize from 24x80 to 32x96 worked with the capability enabled. The
+PowerShell clipboard UI itself was not automated; its line-ending translation
+may still vary by client. The PTY retained canonical input, signal handling,
+echo, and `icrnl`.
 
 Interactive testing confirmed Enter, Ctrl+C, Ctrl+D, Ctrl+R, arrow-key history
 navigation, and filename Tab completion. Docker subcommand, container-name,
