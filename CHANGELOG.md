@@ -8,71 +8,59 @@ explicitly listed in the release notes.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-30
+
 ### Added
 
-- Contribution, conduct, security, and support guidance with GitHub issue and
-  pull request templates.
-- Reproducible Android ARM64 Bash 5.3 patch-level 20 build with bundled GNU
-  Readline 8.3, persistent interactive shell defaults, pinned bash-completion
-  2.16.0 core and compatibility layer, and the Docker CLI completion asset.
-  The shell framework initializes for interactive sessions and loads Docker
-  completion on demand.
-- A configurable, explicitly enabled Dropbear administrative login alias that
-  maps to UID 0 while preserving the existing `root` recovery login and
-  authentication configuration.
-- A native Android login launcher that starts Bash for the alias, preserves
-  the Android shell for `root`, and provides a shell fallback if Bash is
-  unavailable. The alias is resolved through Android's synthetic account path
-  for both authentication and PTY login recording.
-- An SSH-only configurable prompt and MOTD hostname with validated input,
-  persistent root-owned configuration, and a safe system-hostname fallback.
+- Native Android ARM64 GNU Bash 5.3.20 with GNU Readline 8.3, persistent
+  administrative home, history, shell configuration, and Docker/Compose
+  completion through pinned bash-completion 2.16.0.
+- A configurable Dropbear administrative login alias that runs with UID 0,
+  while preserving root recovery login and the existing password and public-key
+  authentication configuration. The alias is not an isolated Linux account.
+- A persistent, configurable SSH-only prompt hostname and dynamic interactive
+  MOTD. Android's global hostname, WLAN settings, and Tailscale identity are
+  independent.
+- Public contribution, conduct, security, and support guidance with GitHub
+  issue and pull request templates.
 
 ### Changed
 
-- Kept Readline bracketed paste enabled and added an Android-only minimal
-  `TERMCAP` cursor-up capability for xterm, screen, and tmux sessions. This
-  uses Readline's upstream termcap support so multiline pastes render as
-  editable screen lines without auto-execution or a source patch. The
-  behavior was compared with Ubuntu Bash using the same Windows OpenSSH client
-  and validated on the Moto G9 Play.
-- Integrated bash-completion 2.16.0 with its upstream compatibility layer,
-  pinned archive and extracted-file checksums, upstream license notice, and
-  lazy Docker completion loading. Hardware tests completed Docker subcommands,
-  container and image names, Compose plugin commands, and the `docker-compose`
-  wrapper without helper errors.
-- Added a persistent, SSH-only prompt/MOTD hostname override. Hardware checks
-  confirmed validated input, alias/root public-key login, non-interactive
-  commands, SCP, persistent history, Compose access, service availability,
-  and SELinux Enforcing. The configured hostname and private network values
-  are intentionally omitted from public documentation.
-- Corrected the interactive MOTD to label the dynamically detected Android
-  release. Windows OpenSSH showed the expected output after correcting a
-  malformed version value in device metadata. The operator also separately
-  confirmed password authentication with public-key authentication disabled;
-  no credential was recorded.
+- The runtime stage now reads the canonical project version from `VERSION`
+  and includes it as SSH MOTD metadata.
+- Added a minimal Android `TERMCAP` cursor-up capability for common ANSI
+  terminals. Windows OpenSSH multiline bracketed pastes now render as editable
+  lines without being executed on paste; bracketed paste remains enabled.
+- Docker completion uses the pinned upstream bash-completion 2.16.0 framework,
+  its compatibility layer, checksum verification, license notice, and lazy
+  loading.
+- The SSH-only hostname helper validates input and stores a root-owned,
+  per-installation override. The administrative alias remains opt-in and
+  retains the original root account for recovery.
 
-The Windows OpenSSH test used an interactive PTY with bracketed-paste markers;
-clipboard delivery through the PowerShell UI was not automated. The completion
-framework added about 1.4–2.1 ms per shell in the same 30-launch no-PTY timing
-loop. Terminal resizing was not re-tested in this update. External tailnet
-access, exit-node forwarding, and subnet routing remain unvalidated.
+### Validation
 
-Hardware validation on the reference Moto G9 Play confirmed alias and root
-public-key login, UID 0, unknown-user rejection, incorrect-password rejection,
-interactive Bash, Readline Tab/Ctrl+R, persistent history, terminal resizing,
-Docker/Compose command access, quiet remote commands, and SCP upload/download.
-Generic filename and Docker-specific completion were hardware validated after
-integrating bash-completion 2.16.0. The operator separately validated password
-login with Windows OpenSSH while public-key authentication was disabled.
-The Dropbear host key, authorized key, and password-verifier files matched the
-protected pre-change backup.
+- The reference Moto G9 Play (Android 11, ARM64) passed interactive and
+  non-interactive SSH checks, alias and root public-key login, unknown-user and
+  incorrect-password rejection, operator-tested password authentication with
+  public-key authentication disabled, Docker/Compose access and completion,
+  multiline paste editing, persistent history, live terminal resize, and
+  SELinux Enforcing. The login alias retains UID 0 and is not an isolated
+  account.
+- After reboot, Docker, containerd, guamp-netd, Dropbear, Pi-hole, Portainer,
+  Tailscale, and Snowflake recovered. The four containers and both named
+  volumes remained present. Portainer returned HTTP 200; Pi-hole Web returned
+  HTTP 302 then 200; Pi-hole DNS resolved A and AAAA records.
+- SSH host keys, authorized keys, and the password verifier match the
+  protected pre-deployment backup. The persistent prompt hostname and shell
+  home remained configured after reboot.
 
-Pi-hole DNS A/AAAA queries passed over UDP and TCP via WLAN; Pi-hole Web and
-Portainer returned their expected HTTP responses. Docker, containerd,
-guamp-netd, Dropbear, Pi-hole, Portainer, Snowflake and Tailscale were
-operational, Tailscale reported its self node online, and SELinux remained
-Enforcing. External tailnet peer access, exit-node forwarding, and subnet
-routing remain unvalidated.
+### Limitations
+
+- Only the listed Moto G9 Play profile is hardware validated. Startup before
+  first unlock is not established.
+- No SFTP subsystem is included. Tailnet peer access, external tailnet DNS,
+  exit-node forwarding, and subnet routing remain unvalidated.
 
 ## [0.1.0-alpha.1] - 2026-12-29
 
@@ -96,5 +84,6 @@ routing remain unvalidated.
   boot image repack. Fresh kernel, modules, and boot image were not installed
   on the device.
 
-[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.1...HEAD
+[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.2...HEAD
+[0.1.0-alpha.2]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.1

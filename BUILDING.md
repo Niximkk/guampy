@@ -357,7 +357,8 @@ GUAMP_DOCKER_COMPLETION="$PWD/build/ssh-completion/docker" \
 ./scripts/stage-android-runtime.sh
 ```
 
-The stage copies the SSH password configuration script and password tool as
+The stage validates the root `VERSION` file and includes it as SSH MOTD
+version metadata. It copies the SSH password configuration script and password tool as
 well as the runtime binaries, native Bash login launcher, persistent shell
 templates, optional Bash binary, and the paired completion framework and
 Docker completion assets with the upstream license notice. Supplying only one

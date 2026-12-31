@@ -84,7 +84,10 @@ The optional MOTD is limited to interactive PTY logins and prints the Guampy
 version file, Android release, architecture, and kernel release dynamically.
 Its lines are `Guampy VERSION`, `Android RELEASE | ARCH | Linux KERNEL`, and
 `Host: HOSTNAME`. The device version value is read from the persistent version
-file, which should contain one version line.
+file, which should contain one version line. The repository root `VERSION`
+file is canonical for a release, and runtime staging copies it into the
+device's `ssh/guampy-version` metadata file. Manual setup without a staged
+release keeps the `development` fallback.
 It also prints the SSH-only prompt hostname described above.
 Set `GUAMP_SSH_MOTD=0` near the top of the persistent `.bashrc` to disable it.
 It uses only Android system utilities and Bash built-ins.

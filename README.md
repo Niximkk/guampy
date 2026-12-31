@@ -38,6 +38,8 @@
 
 Guampy runs a native Linux container stack on rooted Android hardware. It uses the Android device's Linux kernel and integrates Docker Engine (Moby), containerd, the `runc-guamp` OCI runtime, and `guamp-netd` for namespace-aware networking and port publication.
 
+Current pre-release: [v0.1.0-alpha.2](https://github.com/Niximkk/guampy/releases/tag/v0.1.0-alpha.2).
+
 The validated reference profile is one Motorola Moto G9 Play (`guamp`) running Android 11 on ARM64. Guampy is a device-specific infrastructure project, not a general Android compatibility layer.
 
 ### How Guampy differs
@@ -153,7 +155,7 @@ The full kernel and runtime procedures have additional toolchain and device-prof
 
 ## Validation status
 
-The current evidence is specific to the reference device profile. The installed implementation recovered services after a controlled cold boot, but the device was manually unlocked to enable ADB; startup before first unlock is unproven.
+The current evidence is specific to the reference device profile. After reboot, the installed implementation recovered services. Startup before first unlock is unproven because no pre-unlock validation was performed.
 
 On 2026-12-29, a WLAN IPv4 address change made in Android Settings was validated without manually restarting services: ICMP had 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP 200; and Pi-hole DNS resolved A and AAAA records.
 

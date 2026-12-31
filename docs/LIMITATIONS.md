@@ -5,9 +5,8 @@
 - Only the Motorola Moto G9 Play (`guamp`), Android 11, ARM64 has been validated.
 - Other Android devices are not universally supported and can require different kernel, vendor module, SELinux, cgroup, and boot adaptations.
 - Root and a compatible kernel are prerequisites.
-- Automatic service recovery was observed after a controlled cold boot. The
-  device was manually unlocked to enable ADB, so startup before first unlock
-  was not established.
+- Automatic service recovery was observed after reboot. No pre-unlock checks
+  were performed, so startup before first unlock is not established.
 - A WLAN IPv4 address change through Android Settings was validated on 2026-12-29 without manually restarting services. ICMP returned 4/4 replies; TCP ports 53, 8022, 8080, and 9000 were reachable; Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 then 200; and Pi-hole DNS resolved A and AAAA records.
 - That test does not establish SSH authentication, removal of listeners bound to the former address, DNS transport over IPv6, access from an external tailnet peer, exit-node forwarding, or subnet routing. Switching between different WLAN networks and prolonged stability also remain unvalidated.
 - SFTP is not included in the installed Dropbear build; SCP is the documented transfer method.

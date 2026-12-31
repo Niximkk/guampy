@@ -3,6 +3,11 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 : "${GUAMP_STAGE_DIR:?Set GUAMP_STAGE_DIR to a new local staging directory}"
+PROJECT_VERSION=$(<"$ROOT/VERSION")
+[[ "$PROJECT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || {
+  echo "VERSION must contain one valid v-prefixed semantic version" >&2
+  exit 1
+}
 GUAMP_CONTAINERD_CONFIG=${GUAMP_CONTAINERD_CONFIG:-"$ROOT/networking/guamp-netd/deploy/lab/containerd.toml.example"}
 GUAMP_NETD_CONFIG=${GUAMP_NETD_CONFIG:-"$ROOT/networking/guamp-netd/config.example.json"}
 
@@ -77,6 +82,7 @@ service="$stage/data/adb/service.d"
 mkdir -p "$stage/data/adb/homeserver/bin" "$lab/bin" "$lab/config" "$lab/scripts" \
   "$ssh/bin" "$ssh_home_templates/bash_completion.d" "$ssh_home_templates/completions" \
   "$ssh/share/licenses" "$service"
+install -m 0600 "$ROOT/VERSION" "$ssh/guampy-version"
 
 install -m 0755 "$GUAMP_DOCKER_CLI" "$stage/data/adb/homeserver/bin/docker"
 install -m 0755 "$GUAMP_DOCKER_COMPOSE" "$lab/bin/docker-compose"
