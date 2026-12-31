@@ -11,6 +11,9 @@ android=$(getprop ro.build.version.release 2>/dev/null)
 arch=$(uname -m 2>/dev/null)
 case "$arch" in aarch64) arch=ARM64 ;; esac
 kernel=$(uname -r 2>/dev/null)
-host=$(hostname 2>/dev/null)
+host=android
+if [ -x "$BASE/ssh/bin/guampy-hostname" ]; then
+	host=$("$BASE/ssh/bin/guampy-hostname" 2>/dev/null) || host=android
+fi
 [ -n "$host" ] || host=android
-printf 'Guampy %s\n%s | %s | Linux %s\n\n' "$version" "$android" "$arch" "$kernel"
+printf 'Guampy %s\n%s | %s | Linux %s\nHost: %s\n\n' "$version" "$android" "$arch" "$kernel" "$host"

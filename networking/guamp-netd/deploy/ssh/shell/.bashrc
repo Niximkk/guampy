@@ -32,9 +32,9 @@ if shopt -q login_shell && [ "${GUAMP_SSH_MOTD:-1}" = 1 ] && [ -t 0 ] && [ -t 1 
 fi
 
 if [ -n "${TERM:-}" ] && [ "$TERM" != dumb ] && [ -t 1 ]; then
-	PS1='\[\e[32m\]${USER:-root}@\h\[\e[0m\]:\[\e[36m\]\w\[\e[0m\]# '
+	PS1='\[\e[32m\]${USER:-root}@${GUAMP_SSH_PROMPT_HOSTNAME:-android}\[\e[0m\]:\[\e[36m\]\w\[\e[0m\]# '
 else
-	PS1='${USER:-root}@\h:\w# '
+	PS1='${USER:-root}@${GUAMP_SSH_PROMPT_HOSTNAME:-android}:\w# '
 fi
 export PS1
 

@@ -1,0 +1,31 @@
+#!/system/bin/sh
+# Return a safe, validated SSH-only hostname without changing Android state.
+set -eu
+SSH=/data/adb/homeserver/ssh
+CONFIG="$SSH/prompt-hostname"
+
+valid_hostname() {
+	case "$1" in
+		''|*[!a-z0-9-]*|-*|*-) return 1 ;;
+	esac
+	[ "${#1}" -le 63 ]
+}
+
+if [ -f "$CONFIG" ] && [ ! -L "$CONFIG" ] &&
+		[ "$(stat -c %u "$CONFIG" 2>/dev/null)" = 0 ] &&
+		[ "$(stat -c %a "$CONFIG" 2>/dev/null)" = 600 ] &&
+		[ "$(stat -c %h "$CONFIG" 2>/dev/null)" = 1 ]; then
+	configured=$(cat "$CONFIG")
+	if valid_hostname "$configured" &&
+			[ "$(wc -c < "$CONFIG" | tr -d '[:space:]')" = "$((${#configured} + 1))" ]; then
+		printf '%s\n' "$configured"
+		exit 0
+	fi
+fi
+
+fallback=$(hostname 2>/dev/null || :)
+if valid_hostname "$fallback"; then
+	printf '%s\n' "$fallback"
+else
+	printf '%s\n' android
+fi

@@ -50,10 +50,54 @@ commit; Compose subcommand completion is delegated through that plugin. A
 `bb` shell function calls Guampy's BusyBox directly instead of shadowing
 Android command names.
 
+### SSH-only prompt hostname
+
+The prompt and interactive MOTD use a persistent Guampy-specific hostname.
+With no override, Guampy uses Android's current hostname when it is a valid
+ASCII hostname, and otherwise displays `android`. This setting does not
+change Android's hostname, WLAN configuration, or Tailscale identity.
+
+As root, configure an override with:
+
+```sh
+/data/adb/homeserver/ssh/configure-prompt-hostname.sh HOSTNAME
+```
+
+The accepted value is 1–63 lowercase ASCII letters or digits with optional
+interior hyphens. The helper writes a root-owned mode-0600 file atomically;
+shell metacharacters, whitespace, uppercase characters, and control/escape
+bytes are rejected. To return to the validated Android-hostname default, run:
+
+```sh
+/data/adb/homeserver/ssh/configure-prompt-hostname.sh --reset
+```
+
+`--reset` retains the former override in a timestamped file in the SSH
+configuration directory. Set this independently on each installation; no
+personal username or hostname is included in the public defaults.
+
 The optional MOTD is limited to interactive PTY logins and prints the Guampy
 version file, Android release, architecture, and kernel release dynamically.
+It also prints the SSH-only prompt hostname described above.
 Set `GUAMP_SSH_MOTD=0` near the top of the persistent `.bashrc` to disable it.
 It uses only Android system utilities and Bash built-ins.
+
+### Multiline paste and terminal clients
+
+Readline bracketed paste remains enabled in both `.bashrc` and `.inputrc`.
+That mode lets Readline treat a delimited paste as pasted text instead of
+interpreting embedded editing-key sequences. Do not disable it or change PTY
+termios flags globally to work around a client-specific paste symptom.
+
+If the line editor displays `^J`, that notation represents a line-feed
+(control-J) that reached the current editing line. The exact PowerShell and
+Windows OpenSSH clipboard-paste path must be checked with the affected client:
+the repository has not established on-device whether it sends bracketed-paste
+markers or how it translates pasted CR/LF. Until that reproduction is
+available, no Readline, termios, or client behavior change is claimed. Normal
+Enter, multiline editing, control keys, completion, and resize behavior should
+be retested after any future terminal configuration change. Remote commands
+and SCP remain non-interactive and must not print the MOTD.
 
 ## Build and stage
 
@@ -151,3 +195,8 @@ preserved and an incorrect password was rejected. Tailnet peer access, DNS
 from an external peer, exit-node forwarding, and subnet routing were not
 validated by these WLAN tests. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
 for component-specific evidence.
+
+The prompt-hostname helper and template changes are source-reviewed locally.
+They have not yet been deployed or validated on hardware. The reported
+PowerShell multiline-paste symptom likewise remains unclassified pending a
+reproduction with the affected Windows client and a connected device.

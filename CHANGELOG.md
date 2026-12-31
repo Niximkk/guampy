@@ -22,6 +22,14 @@ explicitly listed in the release notes.
   the Android shell for `root`, and provides a shell fallback if Bash is
   unavailable. The alias is resolved through Android's synthetic account path
   for both authentication and PTY login recording.
+- An SSH-only configurable prompt and MOTD hostname with validated input,
+  persistent root-owned configuration, and a safe system-hostname fallback.
+
+### Changed
+
+- Kept Readline bracketed paste enabled. The PowerShell/Windows OpenSSH
+  multiline-paste `^J` report has not yet been reproduced on the device, so no
+  PTY or Readline workaround is claimed.
 
 Hardware validation on the reference Moto G9 Play confirmed alias and root
 public-key login, UID 0, unknown-user rejection, incorrect-password rejection,

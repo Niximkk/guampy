@@ -66,12 +66,15 @@ if [[ -n ${GUAMP_SHELL_LAUNCHER:-} ]]; then
   install -m 0755 "$GUAMP_SHELL_LAUNCHER" "$ssh/bin/guampy-shell"
 fi
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/guampy-motd" "$ssh/bin/guampy-motd"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/guampy-hostname" "$ssh/bin/guampy-hostname"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/docker" "$ssh/bin/docker"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/docker-compose" "$ssh/bin/docker-compose"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-password.sh" \
   "$ssh/configure-password.sh"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-shell-environment.sh" \
   "$ssh/configure-shell-environment.sh"
+install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-prompt-hostname.sh" \
+  "$ssh/configure-prompt-hostname.sh"
 install -m 0755 "$ROOT/networking/guamp-netd/deploy/ssh/configure-admin-username.sh" \
   "$ssh/configure-admin-username.sh"
 install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.profile" "$ssh_home_templates/.profile"
