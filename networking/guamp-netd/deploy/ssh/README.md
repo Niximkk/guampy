@@ -46,9 +46,11 @@ The environment sets `HOME`, `SHELL`, `PATH`, `TERM`, UTF-8 locale defaults,
 the existing Guampy binaries and socket. The setup helper registers Compose
 v2 as the Docker CLI plugin without replacing an existing conflicting plugin.
 The optional Docker CLI completion file is fetched from the pinned Docker CLI
-commit; Compose subcommand completion is delegated through that plugin. A
-`bb` shell function calls Guampy's BusyBox directly instead of shadowing
-Android command names.
+commit. It depends on bash-completion's `_get_comp_words_by_ref` helper, which
+is not included in the current shell template; on the reference device,
+Docker-specific Tab completion therefore reports that helper as missing.
+Docker and Compose command execution works. A `bb` shell function calls
+Guampy's BusyBox directly instead of shadowing Android command names.
 
 ### SSH-only prompt hostname
 
@@ -89,15 +91,24 @@ That mode lets Readline treat a delimited paste as pasted text instead of
 interpreting embedded editing-key sequences. Do not disable it or change PTY
 termios flags globally to work around a client-specific paste symptom.
 
-If the line editor displays `^J`, that notation represents a line-feed
-(control-J) that reached the current editing line. The exact PowerShell and
-Windows OpenSSH clipboard-paste path must be checked with the affected client:
-the repository has not established on-device whether it sends bracketed-paste
-markers or how it translates pasted CR/LF. Until that reproduction is
-available, no Readline, termios, or client behavior change is claimed. Normal
-Enter, multiline editing, control keys, completion, and resize behavior should
-be retested after any future terminal configuration change. Remote commands
-and SCP remain non-interactive and must not print the MOTD.
+When Readline displays `^J` inside a paste, it is showing an embedded line-feed
+(control-J) in the bracketed paste buffer. On the reference Moto G9 Play, an
+interactive Windows OpenSSH PTY reproduced this by sending a two-line payload
+inside the bracketed-paste begin/end markers: Readline displayed `^J` between
+the lines, and Enter executed both lines. An unbracketed CR/LF input submitted
+the lines separately without `^J`. The observed display is expected bracketed
+paste behavior, not a termios or shell defect. The test exercised Windows
+OpenSSH and the device PTY, but did not automate a clipboard paste in the
+PowerShell UI; client clipboard translation may vary. Bracketed paste remains
+enabled. The observed PTY had canonical input, signal handling, echo, and
+`icrnl` enabled; no global terminal flags were changed.
+
+Interactive testing confirmed Enter, Ctrl+C, Ctrl+D, Ctrl+R, arrow-key history
+navigation, and filename Tab completion. Docker CLI and Compose commands work,
+but Docker-specific Tab completion currently reports a missing
+`_get_comp_words_by_ref` helper from bash-completion. This does not affect
+Docker or Compose command execution. Remote commands and SCP remain
+non-interactive and do not print the MOTD.
 
 ## Build and stage
 
@@ -196,7 +207,23 @@ from an external peer, exit-node forwarding, and subnet routing were not
 validated by these WLAN tests. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
 for component-specific evidence.
 
-The prompt-hostname helper and template changes are source-reviewed locally.
-They have not yet been deployed or validated on hardware. The reported
-PowerShell multiline-paste symptom likewise remains unclassified pending a
-reproduction with the affected Windows client and a connected device.
+On the reference Moto G9 Play, the prompt-hostname helper was deployed and
+configured; the prompt and interactive MOTD showed the override. Valid and
+invalid hostname inputs were checked, including shell metacharacters and
+terminal control bytes. SSH public-key login succeeded for the configured
+administrative alias and the `root` recovery login; both ran as UID 0, and an
+unknown login name was rejected. Non-interactive command execution and a
+Windows OpenSSH SCP upload/download round trip passed. The persistent history
+file retained prior contents and a new command across sessions. Docker CLI
+and Docker Compose commands succeeded. A valid password login was not tested.
+
+Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP
+200; Pi-hole DNS resolved A and AAAA records. Pi-hole, Portainer, Tailscale,
+and Snowflake containers remained running. Dropbear and guamp-netd retained
+their existing single processes and listeners. The authorized-key file, SSH
+host key, and password-verifier hashes were unchanged. SELinux remained
+Enforcing. Android's global hostname remained unchanged. A terminal resize
+event was not exercised during this update; the session reported 24×80.
+External tailnet peer access, exit-node forwarding, and subnet routing remain
+unvalidated. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
+for the broader evidence boundary.

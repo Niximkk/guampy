@@ -13,8 +13,9 @@ explicitly listed in the release notes.
 - Contribution, conduct, security, and support guidance with GitHub issue and
   pull request templates.
 - Reproducible Android ARM64 Bash 5.3 patch-level 20 build with bundled GNU
-  Readline 8.3, persistent interactive shell defaults, and optional Docker
-  Compose-aware completion.
+  Readline 8.3, persistent interactive shell defaults, and an optional pinned
+  Docker CLI completion asset. The tested device currently lacks the
+  bash-completion helper that this asset expects.
 - A configurable, explicitly enabled Dropbear administrative login alias that
   maps to UID 0 while preserving the existing `root` recovery login and
   authentication configuration.
@@ -28,15 +29,31 @@ explicitly listed in the release notes.
 ### Changed
 
 - Kept Readline bracketed paste enabled. The PowerShell/Windows OpenSSH
-  multiline-paste `^J` report has not yet been reproduced on the device, so no
-  PTY or Readline workaround is claimed.
+  interactive PTY reproduced `^J` for embedded line feeds inside explicit
+  bracketed-paste markers. Readline then executed both pasted lines on Enter;
+  unbracketed CR/LF input submitted lines separately. This is expected
+  bracketed-paste rendering, so no PTY or Readline workaround was needed.
+- Added a persistent, SSH-only prompt/MOTD hostname override. Hardware checks
+  confirmed validated input, alias/root public-key login, non-interactive
+  commands, SCP, persistent history, Compose access, service availability,
+  and SELinux Enforcing. The configured hostname and private network values
+  are intentionally omitted from public documentation.
+
+The Windows OpenSSH test used an interactive PTY with bracketed-paste markers;
+clipboard delivery through the PowerShell UI was not automated. Docker-specific
+Tab completion surfaced a missing `_get_comp_words_by_ref` bash-completion
+helper, although Docker and Compose command execution passed. Terminal resizing
+was not re-tested in this update. Password login, external tailnet access,
+exit-node forwarding, and subnet routing remain unvalidated.
 
 Hardware validation on the reference Moto G9 Play confirmed alias and root
 public-key login, UID 0, unknown-user rejection, incorrect-password rejection,
 interactive Bash, Readline Tab/Ctrl+R, persistent history, terminal resizing,
-Docker/Compose access and completion registration, quiet remote commands, and
-SCP upload/download. A valid password login was not tested because the
-operator's existing password was not available to the test client. The
+Docker/Compose command access, quiet remote commands, and SCP upload/download.
+Generic filename Tab completion worked; Docker-specific completion currently
+fails because `_get_comp_words_by_ref` is unavailable. A valid password login
+was not tested because the operator's existing password was not available to
+the test client. The
 Dropbear host key, authorized key and password-verifier files matched the
 protected pre-change backup.
 
