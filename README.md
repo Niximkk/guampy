@@ -38,7 +38,7 @@
 
 Guampy runs a native Linux container stack on rooted Android hardware. It uses the Android device's Linux kernel and integrates Docker Engine (Moby), containerd, the `runc-guamp` OCI runtime, and `guamp-netd` for namespace-aware networking and port publication.
 
-Current pre-release: [v0.1.0-alpha.2](https://github.com/Niximkk/guampy/releases/tag/v0.1.0-alpha.2).
+Current pre-release: [v0.1.0-alpha.3](https://github.com/Niximkk/guampy/releases/tag/v0.1.0-alpha.3).
 
 The validated reference profile is one Motorola Moto G9 Play (`guamp`) running Android 11 on ARM64. Guampy is a device-specific infrastructure project, not a general Android compatibility layer.
 

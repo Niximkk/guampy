@@ -8,6 +8,57 @@ explicitly listed in the release notes.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-31
+
+### Added
+
+- A checksum-verified bootstrap for pinned Go, Android NDK, Android Clang,
+  Zig, and Magisk ONDK toolchains, plus a documented Ubuntu 22.04/WSL2 host
+  dependency set and full-build preflight.
+- A unified 16-stage `scripts/guampy build all` workflow with centralized
+  operator configuration, dependency ordering, dry-run planning, per-stage
+  logs, build provenance, and artifact validation.
+- Machine-readable Moto G9 Play compatibility diagnostics and a clear
+  distinction between supported, unsupported, and unknown observations.
+- Reproducibility and agent-start documentation for independent developers,
+  including build evidence, source/toolchain provenance, private input
+  boundaries, and installation limitations.
+
+### Changed
+
+- Stage manifests now record file and directory modes, content checksums, and
+  symlink targets. Changed or missing outputs invalidate dependent stages.
+- Version 1 stage manifests are upgraded only after output checksum and mode
+  checks. Kernel/module cache migration also verifies the private signer key
+  against its certificate and validates module signatures before reuse.
+- Build interruption is forwarded to the active child process group. Completed
+  stages remain resumable; incomplete outputs are quarantined before retry.
+
+### Validation
+
+- A clean-room Ubuntu 22.04.5 WSL2 host run completed all 16 stages, built and
+  checked 51 signed vendor modules, validated 39 staged files, and recorded 130
+  artifact SHA-256 values. The build used fresh pinned sources and
+  checksum-verified toolchains. Per-component results are recorded in
+  `docs/reproducibility/HOST-VALIDATION.json` and
+  `docs/reproducibility/UNIFIED-BUILD-VALIDATION.json`.
+- The post-audit repository suite passed 24 Python tests and the Go tests. Full
+  preflight passed on the documented WSL2 host; regression tests cover missing
+  mandatory dependencies, output integrity and modes, legacy migration, and
+  real subprocess interruption/resumption.
+
+### Limitations
+
+- Newly built artifacts have not been installed or tested on hardware. The
+  clean-room build required an operator-supplied, firmware-matched
+  Magisk-patched base boot image and VINTF matrix; these private inputs are not
+  included in the repository.
+- Automated device installation and rollback are not validated. Device
+  partition, bootloader, slot, DTBO/vbmeta, and recovery operations remain
+  firmware-specific and require operator review.
+- Hardware compatibility is validated only for the documented Moto G9 Play
+  profile. Byte-identical output across hosts is not claimed.
+
 ### Added
 
 - A host-side `scripts/guampy` entry point for preflight, checksum-verified
@@ -123,6 +174,7 @@ explicitly listed in the release notes.
   boot image repack. Fresh kernel, modules, and boot image were not installed
   on the device.
 
-[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.2...HEAD
+[Unreleased]: https://github.com/Niximkk/GUAMPY/compare/v0.1.0-alpha.3...HEAD
+[0.1.0-alpha.3]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Niximkk/GUAMPY/releases/tag/v0.1.0-alpha.1
