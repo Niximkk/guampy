@@ -13,9 +13,10 @@ explicitly listed in the release notes.
 - Contribution, conduct, security, and support guidance with GitHub issue and
   pull request templates.
 - Reproducible Android ARM64 Bash 5.3 patch-level 20 build with bundled GNU
-  Readline 8.3, persistent interactive shell defaults, and an optional pinned
-  Docker CLI completion asset. The tested device currently lacks the
-  bash-completion helper that this asset expects.
+  Readline 8.3, persistent interactive shell defaults, pinned bash-completion
+  2.16.0 core and compatibility layer, and the Docker CLI completion asset.
+  The shell framework initializes for interactive sessions and loads Docker
+  completion on demand.
 - A configurable, explicitly enabled Dropbear administrative login alias that
   maps to UID 0 while preserving the existing `root` recovery login and
   authentication configuration.
@@ -33,6 +34,11 @@ explicitly listed in the release notes.
   bracketed-paste markers. Readline then executed both pasted lines on Enter;
   unbracketed CR/LF input submitted lines separately. This is expected
   bracketed-paste rendering, so no PTY or Readline workaround was needed.
+- Integrated bash-completion 2.16.0 with its upstream compatibility layer,
+  pinned archive and extracted-file checksums, upstream license notice, and
+  lazy Docker completion loading. Hardware tests completed Docker subcommands,
+  container and image names, Compose plugin commands, and the `docker-compose`
+  wrapper without helper errors.
 - Added a persistent, SSH-only prompt/MOTD hostname override. Hardware checks
   confirmed validated input, alias/root public-key login, non-interactive
   commands, SCP, persistent history, Compose access, service availability,
@@ -40,21 +46,20 @@ explicitly listed in the release notes.
   are intentionally omitted from public documentation.
 
 The Windows OpenSSH test used an interactive PTY with bracketed-paste markers;
-clipboard delivery through the PowerShell UI was not automated. Docker-specific
-Tab completion surfaced a missing `_get_comp_words_by_ref` bash-completion
-helper, although Docker and Compose command execution passed. Terminal resizing
-was not re-tested in this update. Password login, external tailnet access,
-exit-node forwarding, and subnet routing remain unvalidated.
+clipboard delivery through the PowerShell UI was not automated. The completion
+framework added about 1.4–2.1 ms per shell in the same 30-launch no-PTY timing
+loop. Terminal resizing was not re-tested in this update. Password login,
+external tailnet access, exit-node forwarding, and subnet routing remain
+unvalidated.
 
 Hardware validation on the reference Moto G9 Play confirmed alias and root
 public-key login, UID 0, unknown-user rejection, incorrect-password rejection,
 interactive Bash, Readline Tab/Ctrl+R, persistent history, terminal resizing,
 Docker/Compose command access, quiet remote commands, and SCP upload/download.
-Generic filename Tab completion worked; Docker-specific completion currently
-fails because `_get_comp_words_by_ref` is unavailable. A valid password login
-was not tested because the operator's existing password was not available to
-the test client. The
-Dropbear host key, authorized key and password-verifier files matched the
+Generic filename and Docker-specific completion were hardware validated after
+integrating bash-completion 2.16.0. A valid password login was not tested
+because the operator's existing password was not available to the test client.
+The Dropbear host key, authorized key, and password-verifier files matched the
 protected pre-change backup.
 
 Pi-hole DNS A/AAAA queries passed over UDP and TCP via WLAN; Pi-hole Web and

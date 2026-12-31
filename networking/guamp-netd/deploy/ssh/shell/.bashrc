@@ -8,21 +8,31 @@ shopt -s histappend checkwinsize
 HISTCONTROL=ignoredups:ignorespace
 export HISTFILE HISTSIZE HISTFILESIZE HISTCONTROL
 
-# Readline already provides reverse history search on Ctrl+R and Tab completion.
+# Readline already provides reverse history search and filename completion.
 bind 'set enable-bracketed-paste on' 2>/dev/null || :
 bind 'set completion-ignore-case on' 2>/dev/null || :
 bind 'set show-all-if-ambiguous on' 2>/dev/null || :
 
-for completion in "$HOME"/.bash_completion.d/docker "$HOME"/.bash_completion.d/docker-compose; do
-	[ -r "$completion" ] && . "$completion"
-done
-if declare -F _docker >/dev/null 2>&1; then
+if [ -r "$HOME/.bash_completion.d/bash_completion" ]; then
+	BASH_COMPLETION_USER_DIR="$HOME/.bash_completion.d"
+	BASH_COMPLETION_COMPAT_DIR="$HOME/.bash_completion.d/bash_completion.d"
+	BASH_COMPLETION_USER_FILE=/dev/null
+	. "$HOME/.bash_completion.d/bash_completion"
+
 	_guamp_docker_compose_complete() {
+		_comp_load docker || return 1
 		local -a original_words=("${COMP_WORDS[@]}")
 		local original_cword=$COMP_CWORD
+		local original_line=$COMP_LINE
+		local original_point=$COMP_POINT
 		COMP_WORDS=(docker compose "${original_words[@]:1}")
 		COMP_CWORD=$((original_cword + 1))
+		COMP_LINE=${COMP_LINE/docker-compose/docker compose}
 		_docker
+		COMP_WORDS=("${original_words[@]}")
+		COMP_CWORD=$original_cword
+		COMP_LINE=$original_line
+		COMP_POINT=$original_point
 	}
 	complete -F _guamp_docker_compose_complete docker-compose
 fi

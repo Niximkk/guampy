@@ -26,6 +26,39 @@ if [[ -n ${GUAMP_DOCKER_COMPLETION:-} ]]; then
     exit 1
   }
 fi
+if [[ -n ${GUAMP_BASH_COMPLETION_DIR:-} || -n ${GUAMP_DOCKER_COMPLETION:-} ]]; then
+  [[ -n ${GUAMP_BASH_COMPLETION_DIR:-} && -n ${GUAMP_DOCKER_COMPLETION:-} ]] || {
+    echo "GUAMP_BASH_COMPLETION_DIR and GUAMP_DOCKER_COMPLETION must be supplied together" >&2
+    exit 1
+  }
+  [[ -f $GUAMP_BASH_COMPLETION_DIR/bash_completion &&
+     -f $GUAMP_BASH_COMPLETION_DIR/000_bash_completion_compat.bash &&
+     -f $GUAMP_BASH_COMPLETION_DIR/COPYING ]] || {
+    echo "GUAMP_BASH_COMPLETION_DIR must contain the verified core, compatibility file, and COPYING" >&2
+    exit 1
+  }
+  verify_sha256() {
+    local expected=$1 file=$2 actual
+    actual=$(sha256sum "$file") || return 1
+    actual=${actual%% *}
+    [[ $actual == "$expected" ]]
+  }
+  if ! verify_sha256 \
+      f347b832c91d44358bb335e69fa7576241d67040795a1a4d8897317c739d35b1 \
+      "$GUAMP_BASH_COMPLETION_DIR/bash_completion" ||
+     ! verify_sha256 \
+      ffe73ddfefc93936eae2a8aac8a3f749da8ed160485717393a272e84f9c754e2 \
+      "$GUAMP_BASH_COMPLETION_DIR/000_bash_completion_compat.bash" ||
+     ! verify_sha256 \
+      8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643 \
+      "$GUAMP_BASH_COMPLETION_DIR/COPYING" ||
+     ! verify_sha256 \
+      9bd4e4d1e5692aeb3fbf7558cdc8c1dc23bc3e1116130471e2ecafbe0e20577b \
+      "$GUAMP_DOCKER_COMPLETION"; then
+    echo "SSH completion inputs do not match their pinned checksums" >&2
+    exit 1
+  fi
+fi
 [[ -f $GUAMP_CONTAINERD_CONFIG && -f $GUAMP_NETD_CONFIG ]] || {
   echo "both reviewed runtime configuration files must exist" >&2
   exit 1
@@ -41,7 +74,9 @@ lab="$stage/data/adb/homeserver/lab"
 ssh="$stage/data/adb/homeserver/ssh"
 ssh_home_templates="$ssh/share/shell"
 service="$stage/data/adb/service.d"
-mkdir -p "$stage/data/adb/homeserver/bin" "$lab/bin" "$lab/config" "$lab/scripts" "$ssh/bin" "$ssh_home_templates" "$service"
+mkdir -p "$stage/data/adb/homeserver/bin" "$lab/bin" "$lab/config" "$lab/scripts" \
+  "$ssh/bin" "$ssh_home_templates/bash_completion.d" "$ssh_home_templates/completions" \
+  "$ssh/share/licenses" "$service"
 
 install -m 0755 "$GUAMP_DOCKER_CLI" "$stage/data/adb/homeserver/bin/docker"
 install -m 0755 "$GUAMP_DOCKER_COMPOSE" "$lab/bin/docker-compose"
@@ -81,8 +116,14 @@ install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.profile" "$ssh_ho
 install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.bash_profile" "$ssh_home_templates/.bash_profile"
 install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.bashrc" "$ssh_home_templates/.bashrc"
 install -m 0600 "$ROOT/networking/guamp-netd/deploy/ssh/shell/.inputrc" "$ssh_home_templates/.inputrc"
-if [[ -n ${GUAMP_DOCKER_COMPLETION:-} ]]; then
-  install -m 0644 "$GUAMP_DOCKER_COMPLETION" "$ssh_home_templates/docker"
+if [[ -n ${GUAMP_BASH_COMPLETION_DIR:-} ]]; then
+  install -m 0644 "$GUAMP_BASH_COMPLETION_DIR/bash_completion" \
+    "$ssh_home_templates/bash_completion"
+  install -m 0644 "$GUAMP_BASH_COMPLETION_DIR/000_bash_completion_compat.bash" \
+    "$ssh_home_templates/bash_completion.d/000_bash_completion_compat.bash"
+  install -m 0644 "$GUAMP_DOCKER_COMPLETION" "$ssh_home_templates/completions/docker"
+  install -m 0644 "$GUAMP_BASH_COMPLETION_DIR/COPYING" \
+    "$ssh/share/licenses/bash-completion-COPYING"
 fi
 install -m 0600 "$GUAMP_CONTAINERD_CONFIG" "$lab/config/containerd.toml"
 install -m 0600 "$GUAMP_NETD_CONFIG" "$lab/config/netd.json"

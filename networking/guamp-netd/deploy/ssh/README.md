@@ -45,12 +45,14 @@ The environment sets `HOME`, `SHELL`, `PATH`, `TERM`, UTF-8 locale defaults,
 `DOCKER_HOST`, and `DOCKER_CONFIG`. `docker` and `docker-compose` wrappers use
 the existing Guampy binaries and socket. The setup helper registers Compose
 v2 as the Docker CLI plugin without replacing an existing conflicting plugin.
-The optional Docker CLI completion file is fetched from the pinned Docker CLI
-commit. It depends on bash-completion's `_get_comp_words_by_ref` helper, which
-is not included in the current shell template; on the reference device,
-Docker-specific Tab completion therefore reports that helper as missing.
-Docker and Compose command execution works. A `bb` shell function calls
-Guampy's BusyBox directly instead of shadowing Android command names.
+Docker command completion uses the pinned Docker CLI completion plus the
+upstream bash-completion 2.16.0 core and compatibility layer. The framework is
+initialized for interactive sessions; its native loader loads the Docker
+completion file on the first Docker completion request. This provides the
+upstream `_get_comp_words_by_ref`, `_filedir`, and related functions rather
+than local substitutes. Compose plugin completion is handled by Docker's
+completion script. A `bb` shell function calls Guampy's BusyBox directly
+instead of shadowing Android command names.
 
 ### SSH-only prompt hostname
 
@@ -104,11 +106,11 @@ enabled. The observed PTY had canonical input, signal handling, echo, and
 `icrnl` enabled; no global terminal flags were changed.
 
 Interactive testing confirmed Enter, Ctrl+C, Ctrl+D, Ctrl+R, arrow-key history
-navigation, and filename Tab completion. Docker CLI and Compose commands work,
-but Docker-specific Tab completion currently reports a missing
-`_get_comp_words_by_ref` helper from bash-completion. This does not affect
-Docker or Compose command execution. Remote commands and SCP remain
-non-interactive and do not print the MOTD.
+navigation, and filename Tab completion. Docker subcommand, container-name,
+image-name, `docker compose`, and `docker-compose` completions passed after
+installing the pinned upstream framework. Docker completion is loaded only
+when requested. Remote commands and SCP remain non-interactive and do not
+print the MOTD.
 
 ## Build and stage
 
@@ -138,18 +140,25 @@ The patch key fingerprint is pinned in the script and documented in
 compatibility, configurable alias, and custom PBKDF2 authentication patches;
 follow the exact source inputs and command in [`BUILDING.md`](../../../../BUILDING.md).
 
-The Docker completion fetcher is optional:
+Fetch the Docker CLI completion and bash-completion framework as separate,
+checksum-verified inputs:
 
 ```sh
 GUAMP_COMPLETION_DIR="$PWD/build/ssh-completion" \
 ./scripts/fetch-ssh-docker-completion.sh
 ```
 
-Pass its `docker` output as `GUAMP_DOCKER_COMPLETION`, the built Bash as
+```sh
+GUAMP_BASH_COMPLETION_DIR="$PWD/build/ssh-bash-completion" \
+./scripts/fetch-ssh-bash-completion.sh
+```
+
+Pass the framework output directory as `GUAMP_BASH_COMPLETION_DIR`, the
+Docker completion output as `GUAMP_DOCKER_COMPLETION`, the built Bash as
 `GUAMP_BASH`, and the launcher as `GUAMP_SHELL_LAUNCHER` to
-`scripts/stage-android-runtime.sh`. The stage is a host-side directory and
-does not contact the device. Review hashes and files before any separate
-deployment.
+`scripts/stage-android-runtime.sh`. Both completion inputs must be supplied
+together. The stage is host-side and does not contact the device. Review
+hashes and files before any separate deployment.
 
 ## Device deployment and recovery
 
@@ -165,7 +174,8 @@ The generic deployment helpers are copied into the stage:
 ```
 
 Run these as root after placing the staged files. Shell setup copies only
-missing defaults. The alias helper refuses to overwrite an existing alias;
+missing defaults, including the bash-completion core, compatibility layer,
+and Docker completion. The alias helper refuses to overwrite an existing alias;
 `disable` moves its configuration to a retained `.disabled.*` file. Preserve
 the host keys, authorized keys, password verifier, all Docker volumes, runtime
 configuration, and Tailscale state. Keep the Android `root` login available
@@ -192,10 +202,11 @@ Build checks prove source pins, signatures, patch application, and ARM64 ELF
 linkage locally. On the reference Moto G9 Play (Android 11 ARM64), hardware
 checks confirmed public-key login for the configured alias and `root`, UID 0,
 unknown-user rejection, incorrect-password rejection, interactive Bash and
-MOTD, Tab completion, Ctrl+R, persistent history, terminal resize, Docker and
-Compose, quiet remote commands, and SCP upload/download. A Dropbear supervisor
-restart recovered a single listener. The existing host key, authorized key,
-and password-verifier file hashes matched the protected pre-change backup.
+MOTD, filename Tab completion, Ctrl+R, persistent history, terminal resize,
+Docker and Compose commands, quiet remote commands, and SCP upload/download.
+A Dropbear supervisor restart recovered a single listener. The existing host
+key, authorized key, and password-verifier file hashes matched the protected
+pre-change backup.
 The four expected containers remained active, Pi-hole DNS A/AAAA queries
 passed over UDP/TCP via WLAN, Portainer and Pi-hole Web responded, Tailscale
 reported its self node online, and SELinux remained Enforcing.
@@ -215,7 +226,11 @@ administrative alias and the `root` recovery login; both ran as UID 0, and an
 unknown login name was rejected. Non-interactive command execution and a
 Windows OpenSSH SCP upload/download round trip passed. The persistent history
 file retained prior contents and a new command across sessions. Docker CLI
-and Docker Compose commands succeeded. A valid password login was not tested.
+and Docker Compose commands succeeded. After installing bash-completion
+2.16.0, Docker top-level and container subcommands, live container names,
+image names, `docker compose`, and the `docker-compose` wrapper all completed
+without helper errors. Filename completion, Ctrl+R history search, and
+bracketed paste remained functional. A valid password login was not tested.
 
 Portainer returned HTTP 200; Pi-hole Web returned HTTP 302 followed by HTTP
 200; Pi-hole DNS resolved A and AAAA records. Pi-hole, Portainer, Tailscale,
@@ -224,6 +239,10 @@ their existing single processes and listeners. The authorized-key file, SSH
 host key, and password-verifier hashes were unchanged. SELinux remained
 Enforcing. Android's global hostname remained unchanged. A terminal resize
 event was not exercised during this update; the session reported 24×80.
+For shell initialization cost, the same 30-launch `bash --login -i -c :` loop
+measured 0.579 seconds before and 0.620 and 0.641 seconds after the framework
+was added. This is approximately 1.4–2.1 ms extra per launch; Docker's
+completion file itself is loaded only when completion is requested.
 External tailnet peer access, exit-node forwarding, and subnet routing remain
 unvalidated. See the [reproducibility matrix](../../../../docs/reproducibility/MATRIX.md)
 for the broader evidence boundary.

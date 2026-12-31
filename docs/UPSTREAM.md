@@ -17,11 +17,21 @@ The patches in this repository were exported from the local worktrees below. The
 | Dropbear (SSH) | upstream release archive | `2026.95` | release archive SHA-256 `931b8ed5e8f5493951af656bf0e52164e7cc49a073f8942fabb580472680ad36` |
 | GNU Bash | `gnu.org/gnu/bash` | `5.3`, signed patches `bash53-001` through `bash53-020` | archive and patch SHA-256 values are in `networking/guamp-netd/deploy/ssh/patches/bash-5.3p20.sha256`; patch key fingerprint `7C0135FB088AAF6C66C650B9BB5869F064EA74AB` |
 | GNU Readline | bundled with GNU Bash | `8.3` | bundled source is covered by the Bash archive and patch checksums above |
+| bash-completion | `scop/bash-completion` | `2.16.0` | release archive, extracted core, compatibility layer, and `COPYING` hashes are pinned in `manifests/versions.tsv`; licensed GPL-2.0-or-later |
 | Magisk (device integration) | `topjohnwu/Magisk` | `ccb264f33aa245aba26a9b2508a54c40041eb46e` | `v30.6` |
 
 Moby, containerd, runc, kernel, and Magisk patches were exported from uncommitted source changes in those exact worktrees. Run `git apply --check` against pinned clean sources before building; `scripts/verify-pins.sh` covers Moby/containerd/runc after checking their revisions. The `runc-guamp` name was a local worktree/branch label for runc changes, not a distinct upstream repository.
 
 The Go network daemon is original project source, module path `guamp-netd`, and does not import third-party Go modules. Runtime patch dependencies are declared in the respective upstream `go.mod`/vendor trees. This repository does not contain those full upstream trees.
+
+## SSH completion licensing
+
+The staged bash-completion core and compatibility file are extracted from the
+GPL-2.0-or-later upstream release. The staging tree includes that release's
+`COPYING` notice at `data/adb/homeserver/ssh/share/licenses/`.
+The Docker CLI completion script comes from the pinned Docker CLI source and
+is covered by that repository's Apache-2.0 `LICENSE`. These are shell scripts;
+the integration adds no Android binary dependency.
 
 ## Toolchains observed
 
@@ -62,5 +72,6 @@ These are the repositories configured in the inspected source worktrees or the p
 | Go for `guamp-netd` | [Go 1.26.4 Linux amd64 archive](https://go.dev/dl/go1.26.4.linux-amd64.tar.gz) |
 | Dropbear | [Dropbear releases](https://matt.ucc.asn.au/dropbear/releases/) |
 | GNU Bash and Readline | [GNU Bash releases and signed patches](https://ftp.gnu.org/gnu/bash/) |
+| bash-completion | [bash-completion releases](https://github.com/scop/bash-completion/releases) |
 
 The local Clang archive's SHA-256 is recorded, but its exact original download URL was not captured. Google's AOSP Gitiles contains the `clang-r383902b` prebuilt directory on Android 11 branches; use that official source and verify the archive hash before accepting it. The exact Android vendor tree manifest and firmware source also remain unresolved; do not infer them from these component repository links.

@@ -9,9 +9,15 @@ umask 077
 
 [ "$(id -u)" = 0 ] || { echo 'Run as root through Magisk su.' >&2; exit 1; }
 [ -d "$TEMPLATE" ] || { echo "Missing staged templates: $TEMPLATE" >&2; exit 1; }
-mkdir -p "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker/cli-plugins" "$HOME_DIR/.bash_completion.d"
-chown 0:0 "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker" "$HOME_DIR/.docker/cli-plugins" "$HOME_DIR/.bash_completion.d"
-chmod 0700 "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker" "$HOME_DIR/.docker/cli-plugins" "$HOME_DIR/.bash_completion.d"
+mkdir -p "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker/cli-plugins" \
+	"$HOME_DIR/.bash_completion.d" "$HOME_DIR/.bash_completion.d/completions" \
+	"$HOME_DIR/.bash_completion.d/bash_completion.d"
+chown 0:0 "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker" \
+	"$HOME_DIR/.docker/cli-plugins" "$HOME_DIR/.bash_completion.d" \
+	"$HOME_DIR/.bash_completion.d/completions" "$HOME_DIR/.bash_completion.d/bash_completion.d"
+chmod 0700 "$HOME_DIR" "$HOME_DIR/.ssh" "$HOME_DIR/.docker" \
+	"$HOME_DIR/.docker/cli-plugins" "$HOME_DIR/.bash_completion.d" \
+	"$HOME_DIR/.bash_completion.d/completions" "$HOME_DIR/.bash_completion.d/bash_completion.d"
 
 copy_if_missing() {
 	source=$1
@@ -38,8 +44,15 @@ if [ ! -e "$HOME_DIR/.bash_profile" ] && [ ! -L "$HOME_DIR/.bash_profile" ] &&
 else
 	echo 'Existing Bash login profile retained; ensure it sources ~/.profile to load Guampy defaults.'
 fi
-if [ -f "$TEMPLATE/docker" ]; then
-	copy_if_missing "$TEMPLATE/docker" "$HOME_DIR/.bash_completion.d/docker" 0600
+if [ -f "$TEMPLATE/bash_completion" ]; then
+	copy_if_missing "$TEMPLATE/bash_completion" "$HOME_DIR/.bash_completion.d/bash_completion" 0600
+fi
+if [ -f "$TEMPLATE/bash_completion.d/000_bash_completion_compat.bash" ]; then
+	copy_if_missing "$TEMPLATE/bash_completion.d/000_bash_completion_compat.bash" \
+		"$HOME_DIR/.bash_completion.d/bash_completion.d/000_bash_completion_compat.bash" 0600
+fi
+if [ -f "$TEMPLATE/completions/docker" ]; then
+	copy_if_missing "$TEMPLATE/completions/docker" "$HOME_DIR/.bash_completion.d/completions/docker" 0600
 fi
 if [ ! -e "$HOME_DIR/.bash_history" ] && [ ! -L "$HOME_DIR/.bash_history" ]; then
 	: > "$HOME_DIR/.bash_history"

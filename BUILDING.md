@@ -316,9 +316,23 @@ GUAMP_COMPLETION_DIR="$PWD/build/ssh-completion" \
 ./scripts/fetch-ssh-docker-completion.sh
 ```
 
-Docker Compose v2 completion is provided through the Compose plugin registered
-in the persistent Docker CLI config and discovered by the Docker CLI completion
-script. No shell completion source is copied from an unpinned branch.
+The completion script uses the bash-completion compatibility API. Fetch the
+pinned bash-completion 2.16.0 core, its upstream compatibility layer, and its
+license notice:
+
+```sh
+GUAMP_BASH_COMPLETION_DIR="$PWD/build/ssh-bash-completion" \
+./scripts/fetch-ssh-bash-completion.sh
+```
+
+The fetcher checks the release archive against the upstream `sha256sums.txt`
+and verifies the extracted core, compatibility layer, and `COPYING` hashes.
+It extracts only those three files. Staging places them under the persistent
+SSH template tree. Interactive Bash sources the framework at startup, while
+bash-completion's native loader sources Docker's completion on demand from
+its `completions` directory. Compose plugin completion uses the pinned Docker
+completion's plugin support. No Android binary or system partition change is
+involved.
 
 After building runtime components, netd, and Dropbear, stage their files with
 explicit paths. The output directory must not exist yet:
@@ -338,15 +352,18 @@ GUAMP_DROPBEAR_PASSWORD_TOOL="$PWD/networking/guamp-netd/deploy/ssh/bin/guamp-ss
 GUAMP_SCP="$PWD/networking/guamp-netd/deploy/ssh/bin/scp" \
 GUAMP_BASH="$PWD/networking/guamp-netd/deploy/ssh/bin/bash" \
 GUAMP_SHELL_LAUNCHER="$PWD/networking/guamp-netd/deploy/ssh/bin/guampy-shell" \
+GUAMP_BASH_COMPLETION_DIR="$PWD/build/ssh-bash-completion" \
 GUAMP_DOCKER_COMPLETION="$PWD/build/ssh-completion/docker" \
 ./scripts/stage-android-runtime.sh
 ```
 
 The stage copies the SSH password configuration script and password tool as
 well as the runtime binaries, native Bash login launcher, persistent shell
-templates, and the optional Bash binary and Docker completion. When
-`GUAMP_BASH` is set, `GUAMP_SHELL_LAUNCHER` is required. It defaults to the automatic netd template and
-example containerd config. For a manual route configuration, pass
+templates, optional Bash binary, and the paired completion framework and
+Docker completion assets with the upstream license notice. Supplying only one
+completion input is rejected. When `GUAMP_BASH` is set,
+`GUAMP_SHELL_LAUNCHER` is required. It defaults to the automatic netd template
+and example containerd config. For a manual route configuration, pass
 `GUAMP_NETD_CONFIG=/path/to/reviewed-netd.json`; replace the documentation
 CIDR in `config.manual.example.json` with the operator's intended route first.
 Staging creates files on the host only.
