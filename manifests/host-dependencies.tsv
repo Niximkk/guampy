@@ -21,5 +21,5 @@ go-bootstrap	1.22.11 (newly verified choice; historical host version unknown)	co
 go-runtime	1.22.11	conditional	verified archive	Source archive used to build the patched Guampy runtime toolchain.
 go-netd	1.26.4	conditional	verified archive	Builds guamp-netd.
 android-ndk	r21e / 21.4.7075529	conditional	verified archive	Android ARM64 builds and kernel linker.
-android-clang	r383902b	conditional	AOSP Gitiles archive at immutable source commit	Kernel LLVM toolchain; URL and replacement archive checksum are recorded in versions.tsv and CHECKSUMS.sha256. The old workspace archive hash remains as historical evidence.
+android-clang	r383902b	conditional	AOSP Gitiles archive at immutable source commit	Kernel LLVM toolchain; URL and deterministic extracted-tree SHA-256 are recorded in versions.tsv. The old workspace archive hash remains historical evidence; Gitiles wrapper bytes vary.
 magisk-ondk	r29.3	conditional	Verified GitHub release asset	Pinned Magisk build.py identifies the official URL; GitHub release asset digest and extracted ONDK_VERSION are verified.

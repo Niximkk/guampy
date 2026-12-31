@@ -13,6 +13,13 @@ explicitly listed in the release notes.
 - A host-side `scripts/guampy` entry point for preflight, checksum-verified
   bootstrap, read-only diagnostics, delegated component builds, validation,
   and host staging.
+- A unified `scripts/guampy build all` workflow that orders the verified
+  component scripts, supports a no-write dry run, validates stage manifests and
+  output checksums for resumable execution, quarantines invalidated outputs,
+  isolates Go build caches in the private workspace, and emits per-stage logs
+  plus a private machine-readable build manifest.
+- Explicit operator-supplied base DTB and VINTF matrix inputs for firmware
+  backups whose Magisk-patched boot image does not contain the Guampy overlay.
 - A machine-readable Moto G9 Play device profile, host dependency manifest,
   build provenance format, artifact/staging validators, and WSL2 host
   validation record.

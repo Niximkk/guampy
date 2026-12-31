@@ -15,13 +15,18 @@ agent constraints and recovered build behavior.
 - `examples/stacks/`: optional Compose examples, with user-supplied secrets.
 - `scripts/`: host-side build and source verification helpers.
 
-The current host-side clean build was exercised from fresh pinned sources and
-verified toolchains; see `docs/reproducibility/HOST-VALIDATION.json` and the
-matrix. Do not use ignored generated files that may exist in another checkout.
-Use `scripts/guampy build dropbear-source` before `build dropbear`; use
-`GUAMP_*_OUT` variables to keep artifacts outside source directories. There is
-no one-command `build all`; follow the canonical dependency order in
-`BUILDING.md`.
+The complete host-side pipeline has been exercised from fresh pinned sources
+and verified toolchains; see `docs/reproducibility/HOST-VALIDATION.json` and
+the matrix. For a new operator, read `BUILDING.md`, copy
+`config/build-all.example.json` to a private config outside the checkout, set
+an external workspace and the firmware-matched private `base_boot` and
+`vintf_matrix`, inspect
+`scripts/guampy build all --config PATH --dry-run`, then run it without
+`--dry-run`. The runner validates stage manifests and artifact checksums,
+quarantines invalidated output, and resumes completed stages. Never use
+ignored generated files from another checkout as undeclared inputs. Focused
+component scripts remain available for debugging, but the unified command is
+the canonical complete workflow.
 
 ## Source and build rules
 
@@ -119,13 +124,14 @@ subnet values remain private. Replace the documentation subnet in
 For a new zero-context session, read `README.md`, then this file,
 `docs/ARCHITECTURE.md`, `docs/COMPATIBILITY.md`,
 `docs/reproducibility/README.md`, and root `BUILDING.md`. Run
-`scripts/guampy help` and `scripts/guampy preflight` before build work. For
-device inventory, use `scripts/guampy doctor --json` without `--adb` first;
+`scripts/guampy help` and `scripts/guampy preflight` before build work. Run the
+unified host build with `scripts/guampy build all --config PATH [--dry-run]`;
+the configuration template and its private-input rules are in `BUILDING.md`.
+For device inventory, use `scripts/guampy doctor --json` without `--adb` first;
 querying the device requires an explicit ADB path and Magisk shell
-authorization. Device queries are read-only and serial output is opt-in. Use
-`scripts/guampy build COMPONENT` only after following the dependency order and
-setting the delegated script's documented inputs. Staging writes host files
-only.
+authorization. Device queries are read-only and serial output is opt-in. The
+build orchestrator never invokes ADB or accesses the phone. Staging writes
+host files only.
 
 Run Go unit/race/vet commands from `networking/guamp-netd`, shell syntax checks for changed scripts, patch checks against pinned sources, YAML parsing for Compose files, and `git diff --check`. Report which checks actually ran. A host build or test does not prove Android/device behavior. Never claim complete or bit-for-bit reproducibility without an independent clean-room result.
 

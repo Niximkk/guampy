@@ -2,15 +2,48 @@
 
 ## Start here
 
-Use the host-side entry point from a Linux checkout (native Linux or WSL2):
+Use the unified host-side entry point from a Linux x86_64 checkout (native Linux
+or WSL2). Install the Ubuntu 22.04 package prerequisites listed below, then
+make a private copy of the operator-input template outside the checkout:
 
 ```sh
 ./scripts/guampy help
 ./scripts/guampy preflight
-./scripts/guampy bootstrap --dir "$HOME/.cache/guampy/toolchains" \
-  --sdk-dir "$HOME/.cache/guampy/android-sdk" --download
-./scripts/guampy doctor --json
+cp config/build-all.example.json "$HOME/guampy-build.json"
+# Edit workspace, private_inputs.base_boot, and private_inputs.vintf_matrix.
+./scripts/guampy build all --config "$HOME/guampy-build.json" --dry-run
+./scripts/guampy build all --config "$HOME/guampy-build.json"
 ```
+
+The `workspace` value is resolved relative to the directory where the command
+is run and must remain outside the Git checkout. `private_inputs` file paths
+are resolved relative to the configuration file. Set `base_boot` to the
+operator-supplied, firmware-matched Magisk-patched boot image required by the
+overlay and local repack stages. `system_trusted_keys` is optional; if set, it
+must name the compatible public OEM module certificate bundle. Keep the config,
+boot image, signing keys and build workspace private. The example contains no
+device-specific values. Set the required `private_inputs.vintf_matrix` to the
+matching firmware's system compatibility matrix. The base DTB is extracted from
+`base_boot`, unless `private_inputs.base_dtb` supplies it separately. These
+private inputs are fingerprinted by the boot-input stage; their paths and
+digests are not recorded in the public repository or build manifest.
+
+The first run checks host prerequisites before expensive work, then runs the
+stages in dependency order. Per-stage logs and verified manifests live under
+`<workspace>/.guampy/`; the final machine-readable manifest is
+`<workspace>/build-manifest.json`. Re-running the same command verifies stage
+inputs and output checksums and resumes only stages whose manifests remain
+valid. Changed inputs or damaged outputs invalidate downstream stages; prior
+owned outputs are quarantined under `.guampy/stale/`, never silently reused.
+Use `--dry-run` to inspect the complete plan without creating or changing
+files. The command is noninteractive and host-only; it never invokes ADB or
+queries or modifies a phone. It does not install, flash, or reboot a device.
+Go builds use a private workspace-local `GOCACHE`, not the operator's shared
+host Go cache.
+
+The component scripts remain available for focused work, but `build all` is the
+canonical complete workflow. It coordinates the same scripts documented below
+and removes the need to hand-carry their intermediate environment variables.
 
 `bootstrap` downloads and verifies Go 1.22.11 and 1.26.4, Android NDK r21e,
 Zig 0.13.0, Android Clang r383902b, and Magisk ONDK r29.3 only when
@@ -79,7 +112,11 @@ The original workspace Clang tarball hash is preserved as historical evidence,
 but its URL was not retained. Bootstrap instead fetches the official AOSP
 Gitiles archive at immutable source commit
 `0e9e7035bf8ad42437c6156e5950eab13655b26c` and verifies its separately recorded
-SHA-256. The extracted compiler identifies as Clang 11.0.2 based on r383902b.
+extracted-tree SHA-256. Gitiles regenerated the same immutable source tree as
+tar wrappers with different raw archive digests in two downloads, so bootstrap
+checks every extracted path, mode, regular-file content, symlink target, and
+the compiler version instead of treating the wrapper digest as stable. The
+extracted compiler identifies as Clang 11.0.2 based on r383902b.
 Compared with the installed workspace tree, all files and modes matched except
 `bin/remote_toolchain_inputs`, a remote-build metadata list; the compiler,
 linker, headers, and libraries matched. This replacement is the validated
@@ -89,7 +126,7 @@ Zig 0.13.0 is fetched from
 [Zig release index](https://ziglang.org/download/index.json) SHA-256 recorded
 in `manifests/versions.tsv`.
 
-## Build order
+## Component build order
 
 For a complete host-side build, use this dependency order:
 

@@ -138,13 +138,13 @@ There is no universal kernel image or one-click installer. Firmware, boot images
 
 Start with the [installation workflow](docs/INSTALLATION.md) and [compatibility notes](docs/COMPATIBILITY.md). Confirm the exact device and firmware inputs before preparing artifacts. The workflow is host-side until an operator deliberately follows device-specific installation steps; review the [recovery notes](docs/RECOVERY.md) first.
 
-For host setup and a read-only profile check, use `./scripts/guampy help`, then `./scripts/guampy preflight`; see [BUILDING.md](BUILDING.md) for toolchain bootstrap and the ordered build inputs. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
+For host setup, use `./scripts/guampy help` and `./scripts/guampy preflight`. Device inventory is opt-in: `./scripts/guampy doctor --json --adb /path/to/adb`.
 
 Optional Compose examples are in [`examples/stacks/`](examples/stacks/). Pi-hole and Tailscale require user-supplied configuration. Do not commit credentials or device state.
 
 ## Build from source
 
-The [build guide](BUILDING.md) documents the pinned inputs and the full order for preparing sources, building the kernel and modules, signing modules, building runtime components, and staging host-side artifacts. `scripts/guampy` dispatches common preflight, build, validation, and staging actions to the existing scripts. The scripts do not flash or install artifacts on a device.
+The [build guide](BUILDING.md) documents prerequisites and the canonical workflow. After copying `config/build-all.example.json` outside the checkout and setting the private, firmware-matched `base_boot` and `vintf_matrix` inputs, inspect and run `./scripts/guampy build all --config /path/to/private-config.json [--dry-run]`. The orchestrator delegates to the existing component scripts, records stage checksums and logs in the configured external workspace, and never accesses a device. The scripts do not install, flash, or reboot a phone.
 
 For a quick host-only `guamp-netd` check and build from the repository root:
 

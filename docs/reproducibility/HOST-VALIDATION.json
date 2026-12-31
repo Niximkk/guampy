@@ -26,7 +26,9 @@
     "android_clang": {
       "identity": "Android Clang 11.0.2 based on r383902b",
       "source_commit": "0e9e7035bf8ad42437c6156e5950eab13655b26c",
-      "archive_sha256": "540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169",
+      "observed_archive_response_sha256": "540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169",
+      "verified_extracted_tree_sha256": "739e58dbc58cbec2ab4e13d80ea4ee2074e831c746fbcde94a2e520a87888e6d",
+      "gitiles_archive_wrapper_byte_stable": false,
       "historical_archive_sha256": "43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce",
       "historical_url_recovered": false,
       "tree_comparison": "All paths, contents, and modes match except bin/remote_toolchain_inputs metadata."

@@ -1,6 +1,6 @@
 # SHA-256 of observed/verified archives and release artifacts; binaries are intentionally not included.
-# Official replacement archive: immutable AOSP Gitiles commit 0e9e7035bf8ad42437c6156e5950eab13655b26c.
-540f5a252d5091f3d6788e0aa6014388dcd8f98eea0d2d9265da47b68c918169  clang-r383902b-aosp-0e9e7035.tar.gz
+# Clang's Gitiles archive wrapper is generated nondeterministically; see
+# versions.tsv for the deterministic extracted-tree digest verified at bootstrap.
 # Historical archive observed in the original workspace; the acquisition URL was not retained.
 43d1dde81fae7daeb47ebab0fd042ec992a202009f7369b3ce761ed3089c87ce  clang-r383902b-historical-workspace.tar.gz
 # GitHub release asset digest for topjohnwu/ondk tag r29.3 (Linux).

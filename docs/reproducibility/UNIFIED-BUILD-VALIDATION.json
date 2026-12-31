@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "purpose": "Sanitized host-only evidence for the unified build orchestrator.",
+  "validated_utc_date": "2026-12-31",
+  "host": {
+    "platform": "Linux x86_64 under WSL2",
+    "preflight": "passed"
+  },
+  "clean_room": {
+    "workspace": "fresh, outside the repository",
+    "toolchains": "downloaded, checksum-verified where upstream provides stable archive digests, extracted, and version-checked",
+    "sources": "fetched at pinned revisions with required Magisk submodules",
+    "go_cache": "isolated under the external workspace; host-wide Go cache was not used for the successful runtime builds",
+    "private_inputs": [
+      "firmware-matched Magisk-patched base boot image from an operator backup",
+      "separate firmware-matched VINTF matrix because the base image did not contain the Guampy overlay"
+    ],
+    "device_access": false
+  },
+  "execution": {
+    "command": "./scripts/guampy build all --config /path/to/private-build.json",
+    "stages_completed": 16,
+    "all_stages_completed": true,
+    "second_invocation_resumed_all_stages": true,
+    "second_invocation_recompiled": false,
+    "signed_vendor_modules": 51,
+    "artifacts_with_sha256": 130,
+    "staged_files_validated": 39,
+    "summed_stage_build_duration_seconds": 1933.718,
+    "byte_identical_reproducibility_claimed": false
+  },
+  "validation": {
+    "orchestrator_unit_tests": 9,
+    "shell_and_python_syntax": "passed",
+    "Go repository tests": "passed",
+    "stage_checksum_validation": "passed",
+    "boot_repack_kernel_ramdisk_dtb_checks": "passed",
+    "artifact_manifest_permissions": "0600",
+    "module_signing_key_permissions": "0600"
+  },
+  "observed_and_resolved_failures": [
+    "A prior shared host Go build cache carried an obsolete libseccomp prefix. The successful retry used the external workspace-local GOCACHE; the shared cache was left untouched.",
+    "The private Magisk-patched base boot image lacked a Guampy VINTF overlay. The orchestrator now fingerprints and accepts a separate private firmware-matched VINTF matrix."
+  ],
+  "limits": [
+    "No fresh artifact was installed or tested on Android hardware in this run.",
+    "External Tailscale, exit-node, subnet-routing, and pre-unlock startup behavior were not tested.",
+    "The final machine-readable build manifest and private inputs remain outside the repository."
+  ]
+}
